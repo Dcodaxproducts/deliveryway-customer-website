@@ -26,6 +26,7 @@ const isBrowser = () => typeof window !== "undefined";
 export const useUserLocation = () => {
   const [coordinates, setCoordinates] = useState<UserCoordinates | null>(null);
   const [locationLabel, setLocationLabel] = useState("");
+  const [isHydrated, setIsHydrated] = useState(false);
   const [permissionState, setPermissionState] = useState<LocationPermissionState>("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -37,6 +38,7 @@ export const useUserLocation = () => {
       setLocationLabel(storedCoordinates.label ?? "");
       setPermissionState("granted");
     }
+    setIsHydrated(true);
   }, []);
 
   const acceptCoordinates = useCallback((
@@ -132,6 +134,7 @@ export const useUserLocation = () => {
   return {
     coordinates,
     locationLabel,
+    isHydrated,
     permissionState,
     errorMessage,
     acceptCoordinates,

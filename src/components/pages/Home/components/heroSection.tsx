@@ -111,6 +111,7 @@ export const HeroSection = ({
   const {
     coordinates,
     locationLabel,
+    isHydrated: isDeliveryLocationHydrated,
     permissionState,
     errorMessage,
     requestLocation,
@@ -296,7 +297,13 @@ export const HeroSection = ({
   );
 
   useEffect(() => {
-    if (mode !== "delivery" || deliveryAddressPromptedRef.current) return;
+    if (
+      mode !== "delivery" ||
+      !isDeliveryLocationHydrated ||
+      deliveryAddressPromptedRef.current
+    ) {
+      return;
+    }
 
     deliveryAddressPromptedRef.current = true;
 
@@ -336,6 +343,7 @@ export const HeroSection = ({
   }, [
     get,
     hasAddressBookSession,
+    isDeliveryLocationHydrated,
     mode,
     rememberSelectedDeliveryAddress,
     hasCompleteGuestDeliveryAddress,
@@ -510,6 +518,7 @@ export const HeroSection = ({
       deliveryLocationDraft.address,
     );
     setDeliveryLocationDialogOpen(false);
+    setDeliveryLocationDraft(null);
     applyModeChange("delivery");
     setShowResults(true);
   };

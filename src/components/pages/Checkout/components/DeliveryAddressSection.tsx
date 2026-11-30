@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ChangeEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Check, ChevronLeft, ChevronRight, MapPin, Plus } from "lucide-react";
 import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
 import { AddressModal } from "@/components/forms/AddressModal";
@@ -40,6 +46,17 @@ interface Props {
   guestDeliveryAddress: CheckoutAddressValues;
   setGuestDeliveryAddress: (value: CheckoutAddressValues) => void;
 }
+
+export const shouldApplyDeliveryFieldChange = ({
+  isFocused,
+  inputType,
+}: {
+  isFocused: boolean;
+  inputType?: string;
+}) =>
+  isFocused &&
+  inputType !== "insertReplacementText" &&
+  inputType !== "insertFromAutoFill";
 
 export function DeliveryAddressSection({
   selectedAddress,
@@ -84,11 +101,21 @@ export function DeliveryAddressSection({
 
   const updateGuestAddressField = (
     field: keyof CheckoutAddressValues,
-    value: string,
+    event: ChangeEvent<HTMLInputElement>,
   ) => {
+    const nativeEvent = event.nativeEvent as InputEvent;
+    if (
+      !shouldApplyDeliveryFieldChange({
+        isFocused: document.activeElement === event.currentTarget,
+        inputType: nativeEvent.inputType,
+      })
+    ) {
+      return;
+    }
+
     setGuestDeliveryAddress({
       ...guestDeliveryAddress,
-      [field]: value,
+      [field]: event.currentTarget.value,
     });
   };
 
@@ -276,11 +303,11 @@ export function DeliveryAddressSection({
                 {t("street")}
               </label>
               <Input
-                name="checkout-delivery-street"
-                autoComplete="off"
+                name="delivery-street"
+                autoComplete="section-delivery shipping address-line1"
                 value={guestDeliveryAddress.street}
                 onChange={(event) =>
-                  updateGuestAddressField("street", event.target.value)
+                  updateGuestAddressField("street", event)
                 }
                 placeholder={t("streetPlaceholder")}
                 className="h-12 rounded-xl border-gray-200"
@@ -292,11 +319,11 @@ export function DeliveryAddressSection({
                 {addressT("houseNumber")}
               </label>
               <Input
-                name="checkout-delivery-house-number"
-                autoComplete="off"
+                name="delivery-house-number"
+                autoComplete="section-delivery shipping address-line2"
                 value={guestDeliveryAddress.houseNumber}
                 onChange={(event) =>
-                  updateGuestAddressField("houseNumber", event.target.value)
+                  updateGuestAddressField("houseNumber", event)
                 }
                 placeholder={t("houseNumberPlaceholder")}
                 className="h-12 rounded-xl border-gray-200"
@@ -308,11 +335,11 @@ export function DeliveryAddressSection({
                 {t("postalCode")}
               </label>
               <Input
-                name="checkout-delivery-postal-code"
-                autoComplete="off"
+                name="delivery-postal-code"
+                autoComplete="section-delivery shipping postal-code"
                 value={guestDeliveryAddress.postalCode}
                 onChange={(event) =>
-                  updateGuestAddressField("postalCode", event.target.value)
+                  updateGuestAddressField("postalCode", event)
                 }
                 placeholder={t("postalCodePlaceholder")}
                 className="h-12 rounded-xl border-gray-200"
@@ -324,11 +351,11 @@ export function DeliveryAddressSection({
                 {t("city")}
               </label>
               <Input
-                name="checkout-delivery-city"
-                autoComplete="off"
+                name="delivery-city"
+                autoComplete="section-delivery shipping address-level2"
                 value={guestDeliveryAddress.city}
                 onChange={(event) =>
-                  updateGuestAddressField("city", event.target.value)
+                  updateGuestAddressField("city", event)
                 }
                 placeholder={t("cityPlaceholder")}
                 className="h-12 rounded-xl border-gray-200"

@@ -203,13 +203,13 @@ const CustomerDetailsForm = ({
           {editable ? (
             <input
               type="text"
-              name="guest-name"
+              name="customer-name"
               value={customer.name}
               onChange={(event) =>
                 updateCustomerField("name", event.target.value)
               }
               placeholder={t("namePlaceholder")}
-              autoComplete="name"
+              autoComplete="section-customer name"
               minLength={2}
               maxLength={100}
               required
@@ -252,13 +252,13 @@ const CustomerDetailsForm = ({
           {editable ? (
             <input
               type="tel"
-              name="guest-phone"
+              name="customer-phone"
               value={customer.phone}
               onChange={(event) =>
                 updateCustomerField("phone", event.target.value)
               }
               placeholder={t("phonePlaceholder")}
-              autoComplete="tel"
+              autoComplete="section-customer tel"
               inputMode="tel"
               maxLength={30}
               required
@@ -300,13 +300,13 @@ const CustomerDetailsForm = ({
           {editable ? (
             <input
               type="email"
-              name="guest-email"
+              name="customer-email"
               value={customer.email}
               onChange={(event) =>
                 updateCustomerField("email", event.target.value)
               }
               placeholder={t("emailPlaceholder")}
-              autoComplete="email"
+              autoComplete="section-customer email"
               maxLength={254}
               required
               aria-invalid={Boolean(contactErrors.email)}

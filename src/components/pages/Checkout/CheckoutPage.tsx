@@ -79,13 +79,11 @@ import {
   getCheckoutTipAmount,
 } from "@/components/pages/Checkout/utils/checkout-ordering-controls";
 import {
-  getGuestDeliveryAddressFromStoredLocation,
   getGuestDeliveryAddressError,
   getGuestDeliveryAddressPayload,
-  hasGuestDeliveryAddress,
   trimGuestDeliveryAddress,
 } from "@/components/pages/Checkout/utils/guest-delivery-address";
-import { getStoredDeliveryLocation } from "@/lib/delivery-location";
+import { useGuestDeliveryAddress } from "@/components/pages/Checkout/hooks/useGuestDeliveryAddress";
 import {
   getGuestContactErrors,
   getGuestContactPayload,
@@ -104,19 +102,6 @@ import {
   getCheckoutQuotePayload,
 } from "@/components/pages/Checkout/utils/checkout-quote";
 import { Button } from "@/components/ui/button";
-
-const emptyGuestDeliveryAddress: CheckoutAddressValues = {
-  street: "",
-  houseNumber: "",
-  postalCode: "",
-  city: "",
-  state: "",
-  country: "",
-  area: "",
-  lat: "",
-  lng: "",
-  isDefault: false,
-};
 
 type GuestPrivacyPolicy = {
   title: string;
@@ -661,7 +646,7 @@ function CheckoutPageContent() {
 
   const [selectedAddress, setSelectedAddress] = useState<string | null>("");
   const [guestDeliveryAddress, setGuestDeliveryAddress] =
-    useState<CheckoutAddressValues>(emptyGuestDeliveryAddress);
+    useGuestDeliveryAddress(isGuest);
   const [note, setNote] = useState("");
   const [customer, setCustomer] = useState({
     name: "",
@@ -709,20 +694,6 @@ function CheckoutPageContent() {
   const pickupAllowed =
     !checkoutBranch?.settings?.allowedOrderTypes?.length ||
     branchSupportsPickup(checkoutBranch);
-
-  useEffect(() => {
-    if (!isGuest) return;
-
-    const storedAddress = getGuestDeliveryAddressFromStoredLocation(
-      getStoredDeliveryLocation(),
-    );
-
-    if (!storedAddress) return;
-
-    setGuestDeliveryAddress((currentAddress) =>
-      hasGuestDeliveryAddress(currentAddress) ? currentAddress : storedAddress,
-    );
-  }, [isGuest]);
 
   useEffect(() => {
     if (
@@ -1473,13 +1444,13 @@ function CheckoutPageContent() {
         ) {
           document
             .querySelector<HTMLInputElement>(
-              '[name="checkout-delivery-street"]',
+              '[name="delivery-street"]',
             )
             ?.focus();
         } else if (guestDeliveryAddressError === "houseNumberRequired") {
           document
             .querySelector<HTMLInputElement>(
-              '[name="checkout-delivery-house-number"]',
+              '[name="delivery-house-number"]',
             )
             ?.focus();
         }
