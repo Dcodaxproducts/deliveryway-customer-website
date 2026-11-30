@@ -428,7 +428,10 @@
       "availablePoints": "Verfügbare Punkte",
       "earnedPoints": "Gesammelte Punkte",
       "viewProgram": "Treueprogramm ansehen",
-      "useAtCheckout": "Punkte beim Checkout nutzen"
+      "useAtCheckout": "Punkte beim Checkout nutzen",
+      "guestTitle": "Mit einem Konto Punkte sammeln",
+      "guestEarnRule": "Aktuell erhalten Sie {points} Punkte pro {amount} {currency} Umsatz.",
+      "register": "Registrieren"
     },
     "blog": {
       "decorativeAlt": "Dekorativer Hintergrund",

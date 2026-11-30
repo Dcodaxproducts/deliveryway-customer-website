@@ -33,6 +33,9 @@ export type Branding = {
   showPopularItems: boolean;
   showHeroBanner: boolean;
   showAppPromotion: boolean;
+  announcementEnabled: boolean;
+  announcementMessageEn: string;
+  announcementMessageDe: string;
 };
 
 export type BrandingContextValue = {

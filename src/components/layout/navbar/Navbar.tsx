@@ -21,7 +21,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { usePathname, useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useAuthContext } from "@/hooks/useAuth";
 import { useAuth } from "@/hooks/useAuth";
 import useMenu from "@/hooks/useMenu";
@@ -237,6 +237,15 @@ export const Navbar = () => {
     configCurrency: homeQuery.data?.data.config?.currency,
     restaurant: homeQuery.data?.data.restaurant,
   });
+  const locale = useLocale();
+  const homeBranding = homeQuery.data?.data.branding;
+  const announcementMessage =
+    locale.toLowerCase().startsWith("de")
+      ? homeBranding?.announcementMessageDe
+      : homeBranding?.announcementMessageEn;
+  const showAnnouncement = Boolean(
+    homeBranding?.announcementEnabled && announcementMessage?.trim(),
+  );
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -626,6 +635,15 @@ export const Navbar = () => {
           navbarVisible ? "translate-y-0" : "max-md:translate-y-0 md:-translate-y-full"
         }`}
       >
+        {showAnnouncement ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="bg-primary px-4 py-2 text-center text-sm font-semibold text-white"
+          >
+            {announcementMessage}
+          </div>
+        ) : null}
         <CouponPerkBanner coupons={couponsQuery.coupons} currency={currency} />
 
         {/* NAVBAR */}

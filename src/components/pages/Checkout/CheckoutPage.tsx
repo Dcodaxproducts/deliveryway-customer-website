@@ -12,6 +12,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useCart } from "@/hooks/useCart";
 import { useHome } from "@/hooks/useHome";
+import { LoyaltyRegistrationPrompt } from "@/components/pages/Home/components/LoyaltyProgramSection";
 import { useCustomerLoyaltyQuery } from "@/hooks/useLoyalty";
 import { usePayments } from "@/hooks/usePayments";
 import { toast } from "sonner";
@@ -1756,6 +1757,15 @@ function CheckoutPageContent() {
 
   return (
     <div className="mx-auto mb-[113px] mt-[63px] max-w-[1400px] px-4 pb-[calc(86px+env(safe-area-inset-bottom))] md:px-30 lg:pb-0">
+      {isGuest ? (
+        <div className="mb-6">
+          <LoyaltyRegistrationPrompt
+            compact
+            program={homeQuery.data?.data.loyaltyProgram}
+            currency={homeQuery.data?.data.config?.currency}
+          />
+        </div>
+      ) : null}
       <div className="grid grid-cols-1 gap-y-[38px] lg:grid-cols-12 lg:gap-x-16">
         <div className="contents lg:col-span-7 lg:block">
           <div className="order-1">

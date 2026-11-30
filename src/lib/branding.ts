@@ -240,6 +240,23 @@ export const normalizeBrandingApiResponse = (homeData: unknown): Branding => {
       app.showAppPromotion,
       branding.showAppPromotion,
     ),
+    announcementEnabled: getBoolean(
+      DEFAULT_BRANDING.announcementEnabled,
+      app.announcementEnabled,
+      branding.announcementEnabled,
+    ),
+    announcementMessageEn:
+      getString(
+        app.announcementMessageEn,
+        branding.announcementMessageEn,
+        DEFAULT_BRANDING.announcementMessageEn,
+      ) ?? DEFAULT_BRANDING.announcementMessageEn,
+    announcementMessageDe:
+      getString(
+        app.announcementMessageDe,
+        branding.announcementMessageDe,
+        DEFAULT_BRANDING.announcementMessageDe,
+      ) ?? DEFAULT_BRANDING.announcementMessageDe,
   };
 };
 

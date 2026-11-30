@@ -428,7 +428,10 @@
       "availablePoints": "Available points",
       "earnedPoints": "Points earned",
       "viewProgram": "View loyalty program",
-      "useAtCheckout": "Use points at checkout"
+      "useAtCheckout": "Use points at checkout",
+      "guestTitle": "Earn points with an account",
+      "guestEarnRule": "The current earn rate is {points} points per {amount} {currency} spent.",
+      "register": "Create account"
     },
     "blog": {
       "decorativeAlt": "Decorative background",

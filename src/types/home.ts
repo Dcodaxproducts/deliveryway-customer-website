@@ -172,8 +172,17 @@ export type PromotionCampaign = {
   }[];
 };
 
+export type HomeLoyaltyProgram = {
+  isActive: boolean;
+  pointsPerCurrencyUnit: number;
+  currencyAmountPerPoint: number;
+  minimumRedeemPoints: number;
+  pointsExpiryDays?: number | null;
+};
+
 export type CustomerHomeData = {
   restaurant?: HomeRestaurant | null;
+  loyaltyProgram?: HomeLoyaltyProgram | null;
   config?: HomeConfig | null;
   branch?: HomeBranch | null;
   contactInfo?: HomeContactInfo | null;

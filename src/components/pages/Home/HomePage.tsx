@@ -461,7 +461,10 @@ const HomePage = () => {
         <Stats />
       </div>
 
-      <LoyaltyProgramSection />
+      <LoyaltyProgramSection
+        program={homeData?.loyaltyProgram}
+        currency={homeData?.config?.currency}
+      />
 
       {shouldRequireBranchSelection(restaurantId, branchId) ? (
         <RequiredBranchSelectionModal restaurantId={restaurantId} />
