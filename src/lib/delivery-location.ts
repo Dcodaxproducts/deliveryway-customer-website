@@ -25,6 +25,45 @@ export type SavedDeliveryAddressCandidate = {
   isDefault?: boolean;
 };
 
+type AcceptDeliveryCoordinates = (
+  coordinates: GoogleLatLngLiteral,
+  label?: string,
+  address?: GoogleAddressDetails,
+) => void;
+
+const normalizeAddressField = (value?: string) => value?.trim() || undefined;
+
+export const acceptManualSearchLocation = ({
+  acceptCoordinates,
+  coordinates,
+  label,
+  address,
+  fallbackLabel,
+}: {
+  acceptCoordinates: AcceptDeliveryCoordinates;
+  coordinates: GoogleLatLngLiteral;
+  label?: string;
+  address?: GoogleAddressDetails;
+  fallbackLabel: string;
+}) => {
+  const normalizedAddress = address
+    ? {
+        street: normalizeAddressField(address.street),
+        houseNumber: normalizeAddressField(address.houseNumber),
+        postalCode: normalizeAddressField(address.postalCode),
+        city: normalizeAddressField(address.city),
+        state: normalizeAddressField(address.state),
+        country: normalizeAddressField(address.country),
+      }
+    : undefined;
+
+  acceptCoordinates(
+    coordinates,
+    normalizeAddressField(label) ?? fallbackLabel,
+    normalizedAddress,
+  );
+};
+
 export const hasRequiredDeliveryAddress = (
   location: StoredDeliveryLocation | null,
 ) =>

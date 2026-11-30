@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getGuestDeliveryAddressFromStoredLocation } from "@/components/pages/Checkout/utils/guest-delivery-address";
 import {
+  acceptManualSearchLocation,
   clearStoredDeliveryLocation,
   getStoredDeliveryLocation,
   getStoredSelectedDeliveryAddressId,
@@ -36,6 +38,70 @@ Object.defineProperty(windowMock, "localStorage", {
 describe("delivery location storage", () => {
   beforeEach(() => {
     storage.clear();
+  });
+
+  it("hydrates checkout after manual homepage address selection", () => {
+    const coordinates = { lat: 51.432, lng: 6.88 };
+
+    acceptManualSearchLocation({
+      acceptCoordinates: (nextCoordinates, label, address) =>
+        setStoredDeliveryLocation({
+          ...nextCoordinates,
+          label,
+          address,
+        }),
+      coordinates,
+      label: "  Heidestraße 8, 45476 Mülheim an der Ruhr  ",
+      address: {
+        street: "  Heidestraße ",
+        houseNumber: " 8 ",
+        postalCode: " 45476 ",
+        city: " Mülheim an der Ruhr ",
+        state: " Nordrhein-Westfalen ",
+        country: " Deutschland ",
+      },
+      fallbackLabel: "Selected address",
+    });
+
+    const storedLocation = getStoredDeliveryLocation();
+
+    expect(storedLocation).toEqual({
+      ...coordinates,
+      label: "Heidestraße 8, 45476 Mülheim an der Ruhr",
+      address: {
+        street: "Heidestraße",
+        houseNumber: "8",
+        postalCode: "45476",
+        city: "Mülheim an der Ruhr",
+        state: "Nordrhein-Westfalen",
+        country: "Deutschland",
+      },
+    });
+    expect(getGuestDeliveryAddressFromStoredLocation(storedLocation)).toEqual({
+      street: "Heidestraße",
+      houseNumber: "8",
+      area: "",
+      postalCode: "45476",
+      city: "Mülheim an der Ruhr",
+      state: "Nordrhein-Westfalen",
+      country: "Deutschland",
+      lat: "51.432",
+      lng: "6.88",
+      isDefault: false,
+    });
+    expect(
+      resolvePreferredSavedDeliveryAddressId({
+        addresses: [
+          {
+            id: "authenticated-address",
+            lat: "51.432",
+            lng: "6.88",
+          },
+        ],
+        location: storedLocation,
+        storedAddressId: null,
+      }),
+    ).toBe("authenticated-address");
   });
 
   it("persists structured address details for guest checkout", () => {

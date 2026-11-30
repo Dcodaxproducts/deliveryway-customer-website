@@ -31,6 +31,8 @@ import {
 } from "@/lib/checkout-type-preference";
 import { usePathname } from "next/navigation";
 import { useUserLocation } from "@/hooks/useUserLocation";
+import { acceptManualSearchLocation } from "@/lib/delivery-location";
+import type { GoogleAddressDetails } from "@/types/google-maps";
 import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
 import {
   getStoredGroupOrderCode,
@@ -359,8 +361,15 @@ export function BranchSelectorModal({
   const handleSelectSearchLocation = (
     nextCoordinates: { lat: number; lng: number },
     label?: string,
+    address?: GoogleAddressDetails,
   ) => {
-    acceptCoordinates(nextCoordinates, label || "Selected address");
+    acceptManualSearchLocation({
+      acceptCoordinates,
+      coordinates: nextCoordinates,
+      label,
+      address,
+      fallbackLabel: t("selectedAddress"),
+    });
     setUseNearbyResults(true);
   };
 
