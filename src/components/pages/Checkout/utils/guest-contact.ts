@@ -10,6 +10,33 @@ export type GuestContactErrors = Partial<
   Record<keyof GuestContactValues, "required" | "invalid">
 >;
 
+export const GUEST_CONTACT_INPUT_IDS = {
+  name: "customer-name",
+  phone: "customer-phone",
+  email: "customer-email",
+} as const satisfies Record<keyof GuestContactValues, string>;
+
+const GUEST_CONTACT_FIELD_ORDER = ["name", "phone", "email"] as const;
+
+export const getFirstInvalidGuestContactInputId = (
+  errors: GuestContactErrors,
+) => {
+  const field = GUEST_CONTACT_FIELD_ORDER.find((candidate) => errors[candidate]);
+  return field ? GUEST_CONTACT_INPUT_IDS[field] : null;
+};
+
+export const focusFirstInvalidGuestContactInput = (
+  errors: GuestContactErrors,
+  root: Pick<Document, "getElementById"> = document,
+) => {
+  const inputId = getFirstInvalidGuestContactInputId(errors);
+
+  if (!inputId) return null;
+
+  root.getElementById(inputId)?.focus();
+  return inputId;
+};
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^[+()\d\s./-]+$/;
 const GENERATED_GUEST_EMAIL_PATTERN = /@guest\.deliveryways?(?:\.local)?$/i;

@@ -73,6 +73,18 @@ describe("checkout autofill isolation", () => {
     expect(screen.getByTestId("selected-delivery-location").textContent).toBe(
       "Petra Hryhorenka Avenue 33/44, 46000 Berlin",
     );
+    expect(screen.getByLabelText("street").getAttribute("id")).toBe(
+      "delivery-street",
+    );
+    expect(screen.getByLabelText("houseNumber").getAttribute("id")).toBe(
+      "delivery-house-number",
+    );
+    expect(screen.getByLabelText("postalCode").getAttribute("id")).toBe(
+      "delivery-postal-code",
+    );
+    expect(screen.getByLabelText("city").getAttribute("id")).toBe(
+      "delivery-city",
+    );
   });
 
   it("ignores browser-driven delivery changes while customer details are active", () => {
@@ -110,6 +122,15 @@ describe("checkout autofill isolation", () => {
     expect(customerName!.getAttribute("autocomplete")).toBe("section-customer name");
     expect(deliveryCity!.getAttribute("autocomplete")).toBe(
       "section-delivery shipping address-level2",
+    );
+    expect(screen.getByLabelText("name").getAttribute("id")).toBe(
+      "customer-name",
+    );
+    expect(screen.getByLabelText("contact").getAttribute("id")).toBe(
+      "customer-phone",
+    );
+    expect(screen.getByLabelText("email").getAttribute("id")).toBe(
+      "customer-email",
     );
   });
 

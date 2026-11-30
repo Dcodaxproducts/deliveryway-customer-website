@@ -47,6 +47,13 @@ interface Props {
   setGuestDeliveryAddress: (value: CheckoutAddressValues) => void;
 }
 
+export const DELIVERY_ADDRESS_INPUT_IDS = {
+  street: "delivery-street",
+  houseNumber: "delivery-house-number",
+  postalCode: "delivery-postal-code",
+  city: "delivery-city",
+} as const;
+
 export const shouldApplyDeliveryFieldChange = ({
   isFocused,
   inputType,
@@ -299,11 +306,15 @@ export function DeliveryAddressSection({
 
           <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
+              <label
+                htmlFor={DELIVERY_ADDRESS_INPUT_IDS.street}
+                className="text-sm font-medium text-gray-700"
+              >
                 {t("street")}
               </label>
               <Input
-                name="delivery-street"
+                id={DELIVERY_ADDRESS_INPUT_IDS.street}
+                name={DELIVERY_ADDRESS_INPUT_IDS.street}
                 autoComplete="section-delivery shipping address-line1"
                 value={guestDeliveryAddress.street}
                 onChange={(event) =>
@@ -315,11 +326,15 @@ export function DeliveryAddressSection({
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
+              <label
+                htmlFor={DELIVERY_ADDRESS_INPUT_IDS.houseNumber}
+                className="text-sm font-medium text-gray-700"
+              >
                 {addressT("houseNumber")}
               </label>
               <Input
-                name="delivery-house-number"
+                id={DELIVERY_ADDRESS_INPUT_IDS.houseNumber}
+                name={DELIVERY_ADDRESS_INPUT_IDS.houseNumber}
                 autoComplete="section-delivery shipping address-line2"
                 value={guestDeliveryAddress.houseNumber}
                 onChange={(event) =>
@@ -331,11 +346,15 @@ export function DeliveryAddressSection({
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
+              <label
+                htmlFor={DELIVERY_ADDRESS_INPUT_IDS.postalCode}
+                className="text-sm font-medium text-gray-700"
+              >
                 {t("postalCode")}
               </label>
               <Input
-                name="delivery-postal-code"
+                id={DELIVERY_ADDRESS_INPUT_IDS.postalCode}
+                name={DELIVERY_ADDRESS_INPUT_IDS.postalCode}
                 autoComplete="section-delivery shipping postal-code"
                 value={guestDeliveryAddress.postalCode}
                 onChange={(event) =>
@@ -347,11 +366,15 @@ export function DeliveryAddressSection({
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
+              <label
+                htmlFor={DELIVERY_ADDRESS_INPUT_IDS.city}
+                className="text-sm font-medium text-gray-700"
+              >
                 {t("city")}
               </label>
               <Input
-                name="delivery-city"
+                id={DELIVERY_ADDRESS_INPUT_IDS.city}
+                name={DELIVERY_ADDRESS_INPUT_IDS.city}
                 autoComplete="section-delivery shipping address-level2"
                 value={guestDeliveryAddress.city}
                 onChange={(event) =>

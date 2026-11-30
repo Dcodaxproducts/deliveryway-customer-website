@@ -85,6 +85,7 @@ import {
 } from "@/components/pages/Checkout/utils/guest-delivery-address";
 import { useGuestDeliveryAddress } from "@/components/pages/Checkout/hooks/useGuestDeliveryAddress";
 import {
+  focusFirstInvalidGuestContactInput,
   getGuestContactErrors,
   getGuestContactPayload,
   getSavedGuestContact,
@@ -1378,14 +1379,7 @@ function CheckoutPageContent() {
       if (isGuest && !hasGuestContact(customer)) {
         const errors = getGuestContactErrors(customer);
         setContactErrors(errors);
-        const firstInvalidField = (["name", "phone", "email"] as const).find(
-          (field) => errors[field],
-        );
-        document
-          .querySelector<HTMLInputElement>(
-            `[name="guest-${firstInvalidField}"]`,
-          )
-          ?.focus();
+        focusFirstInvalidGuestContactInput(errors);
         return;
       }
 
