@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 
 import React, { StrictMode } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
@@ -82,8 +90,10 @@ vi.mock("@/components/common/branch-selector/AddressLocationPicker", () => ({
 }));
 
 vi.mock("@/lib/branch-selector", () => ({
-  branchSupportsDelivery: () => true,
-  branchSupportsPickup: () => true,
+  branchSupportsDelivery: (branch: { settings?: { allowedOrderTypes?: string[] } }) =>
+    branch.settings?.allowedOrderTypes?.includes("DELIVERY") ?? false,
+  branchSupportsPickup: (branch: { settings?: { allowedOrderTypes?: string[] } }) =>
+    branch.settings?.allowedOrderTypes?.includes("TAKEAWAY") ?? false,
   formatBranchAddress: () => "",
   getSelectedOrderType: () => null,
   isBranchCurrentlyAvailable: () => true,
@@ -93,21 +103,43 @@ vi.mock("@/lib/branch-selector", () => ({
   shouldShowBranchLocationControls: () => true,
 }));
 
+import { setStoredHomeCheckoutTypePreference } from "@/lib/checkout-type-preference";
 import { HeroSection } from "./heroSection";
 
+const restaurantId = "restaurant-american-corner";
 const branch = {
   id: "branch-1",
   name: "American Corner",
+  restaurantId,
   isOnlyBranch: true,
   settings: { allowedOrderTypes: ["DELIVERY", "TAKEAWAY"] },
 };
+const storedLocation = {
+  lat: 51.496563,
+  lng: 7.0480415,
+  label: "Katernberger Str. 7-9, 45327 Essen, Deutschland",
+  address: {
+    street: "Katernberger Straße",
+    houseNumber: "7-9",
+    postalCode: "45327",
+    city: "Essen",
+    state: "Nordrhein-Westfalen",
+    country: "Deutschland",
+  },
+};
 
-const renderHero = () =>
+const renderHero = (selectedBranch = branch) =>
   render(
     <StrictMode>
-      <HeroSection branch={branch} />
+      <HeroSection restaurantId={restaurantId} branch={selectedBranch} />
     </StrictMode>,
   );
+
+const expectActiveMode = async (name: string) => {
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name }).className).toContain("bg-primary"),
+  );
+};
 
 describe("homepage first delivery-address confirmation", () => {
   const nativeSetItem = Storage.prototype.setItem;
@@ -118,6 +150,7 @@ describe("homepage first delivery-address confirmation", () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.restoreAllMocks();
     localStorage.clear();
     sessionStorage.clear();
@@ -172,5 +205,53 @@ describe("homepage first delivery-address confirmation", () => {
     renderHero();
     await act(async () => undefined);
     expect(screen.queryByRole("dialog")).toBeNull();
+    await expectActiveMode("deliveryPanelTitle");
+  });
+
+  it("keeps pickup selected across a remount", async () => {
+    localStorage.setItem(
+      "deliveryway:last-user-location",
+      JSON.stringify(storedLocation),
+    );
+    setStoredHomeCheckoutTypePreference("pickup", { restaurantId });
+
+    const firstMount = renderHero();
+    await expectActiveMode("pickupPanelTitle");
+    firstMount.unmount();
+
+    renderHero();
+    await expectActiveMode("pickupPanelTitle");
+  });
+
+  it("falls back to pickup when a stored delivery preference has no valid address", async () => {
+    setStoredHomeCheckoutTypePreference("delivery", { restaurantId });
+    localStorage.setItem(
+      "deliveryway:last-user-location",
+      JSON.stringify({
+        ...storedLocation,
+        address: { street: "Katernberger Straße", city: "Essen" },
+      }),
+    );
+
+    renderHero();
+
+    await expectActiveMode("pickupPanelTitle");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("falls back to pickup when the restaurant no longer offers delivery", async () => {
+    localStorage.setItem(
+      "deliveryway:last-user-location",
+      JSON.stringify(storedLocation),
+    );
+    setStoredHomeCheckoutTypePreference("delivery", { restaurantId });
+
+    renderHero({
+      ...branch,
+      settings: { allowedOrderTypes: ["TAKEAWAY"] },
+    });
+
+    await expectActiveMode("pickupPanelTitle");
+    expect(screen.queryByRole("button", { name: "deliveryPanelTitle" })).toBeNull();
   });
 });

@@ -411,6 +411,7 @@ const HomePage = () => {
       <div className="hidden md:block">
         {branding.showHeroBanner ? (
           <HeroSection
+            restaurantId={restaurantId}
             restaurantName={heroTitle}
             tagline={heroTagline}
             title={heroBannerTitle}

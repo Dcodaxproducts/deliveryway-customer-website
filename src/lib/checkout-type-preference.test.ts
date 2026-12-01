@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   checkoutTypeToOrderType,
+  getHomeCheckoutTypePreferenceStorageKey,
   getStoredCheckoutTypePreference,
+  getStoredHomeCheckoutTypePreference,
   orderTypeToCheckoutType,
   resolveHomeCheckoutType,
   resolveSelectedCheckoutType,
   setStoredCheckoutTypePreference,
+  setStoredHomeCheckoutTypePreference,
 } from "@/lib/checkout-type-preference";
 
 const storage = new Map<string, string>();
@@ -68,13 +71,60 @@ describe("checkout type preference", () => {
     expect(resolveSelectedCheckoutType(undefined, null)).toBe("delivery");
   });
 
-  it("defaults Home ordering to pickup even when delivery was previously stored", () => {
-    setStoredCheckoutTypePreference("delivery");
-
-    expect(resolveHomeCheckoutType(["delivery", "pickup"])).toBe("pickup");
+  it("restores delivery only when it is available and the address is valid", () => {
+    expect(
+      resolveHomeCheckoutType({
+        availableTypes: ["delivery", "pickup"],
+        storedPreference: "delivery",
+        hasValidDeliveryAddress: true,
+      }),
+    ).toBe("delivery");
+    expect(
+      resolveHomeCheckoutType({
+        availableTypes: ["delivery", "pickup"],
+        storedPreference: "delivery",
+        hasValidDeliveryAddress: false,
+      }),
+    ).toBe("pickup");
   });
 
-  it("uses delivery when the branch does not support pickup", () => {
-    expect(resolveHomeCheckoutType(["delivery"])).toBe("delivery");
+  it("preserves pickup and falls back to pickup when delivery is unavailable", () => {
+    expect(
+      resolveHomeCheckoutType({
+        availableTypes: ["delivery", "pickup"],
+        storedPreference: "pickup",
+        hasValidDeliveryAddress: true,
+      }),
+    ).toBe("pickup");
+    expect(
+      resolveHomeCheckoutType({
+        availableTypes: ["pickup"],
+        storedPreference: "delivery",
+        hasValidDeliveryAddress: true,
+      }),
+    ).toBe("pickup");
+  });
+
+  it("isolates Home preferences by domain and restaurant", () => {
+    const americanCorner = {
+      host: "american-corner.de",
+      restaurantId: "restaurant-a",
+    };
+    setStoredHomeCheckoutTypePreference("delivery", americanCorner);
+
+    expect(getStoredHomeCheckoutTypePreference(americanCorner)).toBe("delivery");
+    expect(
+      getStoredHomeCheckoutTypePreference({
+        host: "other.example",
+        restaurantId: "restaurant-a",
+      }),
+    ).toBeNull();
+    expect(
+      getStoredHomeCheckoutTypePreference({
+        host: "american-corner.de",
+        restaurantId: "restaurant-b",
+      }),
+    ).toBeNull();
+    expect(getHomeCheckoutTypePreferenceStorageKey({ host: "", restaurantId: "restaurant-a" })).toBeNull();
   });
 });
