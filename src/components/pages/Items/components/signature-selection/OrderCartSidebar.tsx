@@ -455,7 +455,7 @@ export function OrderCartSidebar({
           });
 
       if (!res || res.error) {
-        toast.error(res?.error || cartT("failedUpdateQuantity"));
+        toast.error(cartT("failedUpdateQuantity"));
         await fetchCart();
         return;
       }
@@ -493,7 +493,7 @@ export function OrderCartSidebar({
         : await deleteCustomerCartItem({ customerId, cartItemId: id });
 
       if (!res || res.error) {
-        toast.error(res?.error || cartT("failedRemoveItem"));
+        toast.error(cartT("failedRemoveItem"));
         return;
       }
 

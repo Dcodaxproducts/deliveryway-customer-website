@@ -2325,7 +2325,7 @@ export function RestaurantCard({
           }
         }
 
-        toast.error(getApiErrorMessage(res, t("failedAddToCart")));
+        toast.error(t("failedAddToCart"));
         return;
       }
 
@@ -2772,9 +2772,7 @@ export function RestaurantCard({
                   <p className="font-medium text-gray-900">
                     {t("enableSplitPizza")}
                   </p>
-                  <p className="text-xs text-gray-500">
-                    {t("splitPizzaHelp")}
-                  </p>
+                  <p className="text-xs text-gray-500">{t("splitPizzaHelp")}</p>
                 </div>
 
                 <button

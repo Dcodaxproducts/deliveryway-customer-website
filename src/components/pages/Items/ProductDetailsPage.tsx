@@ -2522,7 +2522,7 @@ function ProductDetailsPageContent() {
     });
 
     if (!clearRes || clearRes?.error) {
-      toast.error(getApiErrorMessage(clearRes, t("failedClearBranchCart")));
+      toast.error(t("failedClearBranchCart"));
       return null;
     }
 
@@ -2610,8 +2610,7 @@ function ProductDetailsPageContent() {
             );
           },
           isFailure: (response) => !response || Boolean(response.error),
-          onOptimistic: () => {
-          },
+          onOptimistic: () => {},
           onCommitted: () => {
             cartMutationPendingRef.current = false;
             toast.success(t("addedToCart"));
@@ -2735,7 +2734,7 @@ function ProductDetailsPageContent() {
       }
 
       if (!res || res?.error) {
-        toast.error(getApiErrorMessage(res, t("failedSaveItem")));
+        toast.error(t("failedSaveItem"));
         return;
       }
 
@@ -3032,9 +3031,7 @@ function ProductDetailsPageContent() {
                   <p className="font-medium text-gray-900">
                     {t("enableSplitPizza")}
                   </p>
-                  <p className="text-xs text-gray-500">
-                    {t("splitPizzaHelp")}
-                  </p>
+                  <p className="text-xs text-gray-500">{t("splitPizzaHelp")}</p>
                 </div>
 
                 <button

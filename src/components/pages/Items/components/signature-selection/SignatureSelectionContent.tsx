@@ -1497,7 +1497,10 @@ export function SignatureSelectionContent({
 
       if (minSelect > 0 && selectedQuantity - modifierQuantity < minSelect) {
         toast.error(
-          tProduct("minimumAddons", { itemName: group.name || tProduct("addons"), count: minSelect }),
+          tProduct("minimumAddons", {
+            itemName: group.name || tProduct("addons"),
+            count: minSelect,
+          }),
         );
         return;
       }
@@ -1511,7 +1514,10 @@ export function SignatureSelectionContent({
 
     if (maxSelect && selectedQuantity >= maxSelect) {
       toast.error(
-        tProduct("maximumAddons", { itemName: group.name || tProduct("addons"), count: maxSelect }),
+        tProduct("maximumAddons", {
+          itemName: group.name || tProduct("addons"),
+          count: maxSelect,
+        }),
       );
       return;
     }
@@ -1576,7 +1582,10 @@ export function SignatureSelectionContent({
         otherSelectedQuantity + normalizedNextQuantity > maxSelect
       ) {
         toast.error(
-          tProduct("maximumAddons", { itemName: group.name || tProduct("addons"), count: maxSelect }),
+          tProduct("maximumAddons", {
+            itemName: group.name || tProduct("addons"),
+            count: maxSelect,
+          }),
         );
       }
 
@@ -1617,14 +1626,20 @@ export function SignatureSelectionContent({
 
       if (minSelect > 0 && selectedQuantity < minSelect) {
         toast.error(
-          tProduct("minimumAddons", { itemName: group?.name || tProduct("addons"), count: minSelect }),
+          tProduct("minimumAddons", {
+            itemName: group?.name || tProduct("addons"),
+            count: minSelect,
+          }),
         );
         return false;
       }
 
       if (maxSelect && selectedQuantity > maxSelect) {
         toast.error(
-          tProduct("maximumAddons", { itemName: group?.name || tProduct("addons"), count: maxSelect }),
+          tProduct("maximumAddons", {
+            itemName: group?.name || tProduct("addons"),
+            count: maxSelect,
+          }),
         );
         return false;
       }
@@ -2180,7 +2195,7 @@ export function SignatureSelectionContent({
       }
 
       if (!res || res.error) {
-        toast.error(getApiErrorMessage(res, tProduct("failedAddToCart")));
+        toast.error(tProduct("failedAddToCart"));
         return;
       }
 
@@ -2883,7 +2898,8 @@ export function SignatureSelectionContent({
                       : "text-gray-500 hover:bg-white/70 hover:text-gray-800"
                   }`}
                 >
-                  <List size={15} />{tSignature("onePage")}
+                  <List size={15} />
+                  {tSignature("onePage")}
                 </button>
               </div>
             </div>
