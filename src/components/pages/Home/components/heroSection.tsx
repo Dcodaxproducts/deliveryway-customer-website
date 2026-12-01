@@ -512,6 +512,10 @@ export const HeroSection = ({
       return;
     }
 
+    // Mark this prompt handled before delivery mode/location updates can render.
+    // Otherwise the prompt effect can observe delivery mode while persisted
+    // location visibility is still catching up and reopen the dialog.
+    deliveryAddressPromptedRef.current = true;
     acceptCoordinates(
       deliveryLocationDraft.coordinates,
       deliveryLocationDraft.label,
