@@ -1722,7 +1722,13 @@ function CheckoutPageContent() {
           <LoyaltyRegistrationPrompt
             compact
             program={homeQuery.data?.data.loyaltyProgram}
-            currency={homeQuery.data?.data.config?.currency}
+            currency={currency}
+            eligibleAmount={toNumber(
+              cartQuote?.totalAmount ??
+                cartQuote?.payableAmount ??
+                cartQuotePricing.totalAmount,
+              0,
+            )}
           />
         </div>
       ) : null}

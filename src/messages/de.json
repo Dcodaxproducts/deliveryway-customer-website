@@ -431,7 +431,10 @@
       "useAtCheckout": "Punkte beim Checkout nutzen",
       "guestTitle": "Mit einem Konto Punkte sammeln",
       "guestEarnRule": "Aktuell erhalten Sie {points} Punkte pro {amount} {currency} Umsatz.",
-      "register": "Registrieren"
+      "guestEstimate": "Wenn Sie sich vor der Bestellung registrieren, könnten Sie mit diesem berechtigten Warenkorb etwa {points, plural, one {# Punkt} other {# Punkte}} sammeln.",
+      "guestEligibilityNote": "Die Punkte sind geschätzt und werden erst nach einer abgeschlossenen Bestellung einem berechtigten registrierten Konto gutgeschrieben.",
+      "register": "Registrieren",
+      "signIn": "Anmelden"
     },
     "blog": {
       "decorativeAlt": "Dekorativer Hintergrund",

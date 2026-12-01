@@ -431,7 +431,10 @@
       "useAtCheckout": "Use points at checkout",
       "guestTitle": "Earn points with an account",
       "guestEarnRule": "The current earn rate is {points} points per {amount} {currency} spent.",
-      "register": "Create account"
+      "guestEstimate": "Register before ordering and this eligible cart could earn about {points, plural, one {# point} other {# points}}.",
+      "guestEligibilityNote": "Points are estimated and are only awarded to an eligible registered account after a completed order.",
+      "register": "Create account",
+      "signIn": "Sign in"
     },
     "blog": {
       "decorativeAlt": "Decorative background",

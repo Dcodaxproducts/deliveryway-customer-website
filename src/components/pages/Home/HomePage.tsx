@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
 import { HeroSection } from "@/components/pages/Home/components/heroSection";
@@ -31,6 +32,10 @@ import {
   useHomePromotionalItems,
 } from "@/hooks/useHomeCategories";
 import { resolveHomeBranchId, resolveHomeRestaurantId } from "@/lib/home";
+import { isCustomerAccountUser } from "@/lib/auth";
+import { CART_CHANGED_EVENT } from "@/lib/cart-events";
+import { queryKeys } from "@/config/query-keys";
+import { fetchCustomerCart } from "@/services/cart";
 import {
   branchSupportsDelivery,
   branchSupportsPickup,
@@ -285,6 +290,41 @@ const HomePage = () => {
     configCurrency: homeData?.config?.currency,
     restaurant: homeData?.restaurant,
   });
+  const loyaltyProgram = homeData?.loyaltyProgram;
+  const shouldEstimateGuestPoints = Boolean(
+    user?.id &&
+    token &&
+    !isCustomerAccountUser(user) &&
+    loyaltyProgram?.isActive &&
+    loyaltyProgram.pointsPerCurrencyUnit > 0,
+  );
+  const guestCartEstimateQuery = useQuery({
+    queryKey: [...queryKeys.cart.current, "guest-loyalty-estimate", user?.id],
+    queryFn: ({ signal }) =>
+      fetchCustomerCart({ customerId: String(user?.id), token, signal }),
+    enabled: shouldEstimateGuestPoints,
+    staleTime: 30 * 1000,
+    retry: 1,
+  });
+
+  useEffect(() => {
+    if (!shouldEstimateGuestPoints) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const refreshEstimate = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void guestCartEstimateQuery.refetch(), 200);
+    };
+    window.addEventListener(CART_CHANGED_EVENT, refreshEstimate);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener(CART_CHANGED_EVENT, refreshEstimate);
+    };
+  }, [guestCartEstimateQuery.refetch, shouldEstimateGuestPoints]);
+
+  const guestEligibleAmount =
+    guestCartEstimateQuery.data?.quote?.totalAmount ??
+    guestCartEstimateQuery.data?.quote?.payableAmount ??
+    0;
 
   if (isRestaurantContentLoading) {
     return (
@@ -463,8 +503,9 @@ const HomePage = () => {
       </div>
 
       <LoyaltyProgramSection
-        program={homeData?.loyaltyProgram}
-        currency={homeData?.config?.currency}
+        program={loyaltyProgram}
+        currency={currency}
+        eligibleAmount={guestEligibleAmount}
       />
 
       {shouldRequireBranchSelection(restaurantId, branchId) ? (

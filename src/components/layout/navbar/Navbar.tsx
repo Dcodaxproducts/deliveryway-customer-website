@@ -644,7 +644,9 @@ export const Navbar = () => {
             {announcementMessage}
           </div>
         ) : null}
-        <CouponPerkBanner coupons={couponsQuery.coupons} currency={currency} />
+        {!showAnnouncement ? (
+          <CouponPerkBanner coupons={couponsQuery.coupons} currency={currency} />
+        ) : null}
 
         {/* NAVBAR */}
         <nav className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-5 py-2.5 lg:px-8 xl:gap-10 2xl:gap-14 2xl:px-10">

@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, Clock3, Copy, TicketPercent, X } from "lucide-react";
-import { useTranslations } from "next-intl";
+import {
+  ArrowRight,
+  Check,
+  Clock3,
+  Copy,
+  TicketPercent,
+  X,
+} from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { formatMoney } from "@/lib/money";
@@ -30,10 +37,12 @@ const formatDiscount = (coupon: CustomerCoupon, currency?: string | null) => {
     return toMoney(coupon.discountValue, currency);
   }
 
-  return coupon.discountValue > 0 ? toMoney(coupon.discountValue, currency) : "";
+  return coupon.discountValue > 0
+    ? toMoney(coupon.discountValue, currency)
+    : "";
 };
 
-const formatExpiryDate = (value?: string | null) => {
+const formatExpiryDate = (value?: string | null, locale = "en") => {
   if (!value) {
     return "";
   }
@@ -44,18 +53,22 @@ const formatExpiryDate = (value?: string | null) => {
     return "";
   }
 
-  return date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString(locale === "de" ? "de-DE" : "en-US", {
     day: "2-digit",
     month: "short",
   });
 };
 
-export const CouponPerkBanner = ({ coupons, currency }: CouponPerkBannerProps) => {
+export const CouponPerkBanner = ({
+  coupons,
+  currency,
+}: CouponPerkBannerProps) => {
   const t = useTranslations("navigation.couponBanner");
+  const locale = useLocale();
   const [isDismissed, setIsDismissed] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const visibleCoupons = coupons?.filter(Boolean) ?? [];
+  const visibleCoupons = (coupons?.filter(Boolean) ?? []).slice(0, 5);
   const coupon = visibleCoupons[activeIndex] ?? visibleCoupons[0] ?? null;
   const hasMultipleCoupons = visibleCoupons.length > 1;
 
@@ -102,7 +115,7 @@ export const CouponPerkBanner = ({ coupons, currency }: CouponPerkBannerProps) =
   const discount = formatDiscount(coupon, currency);
   const minOrder = toMoney(coupon.minOrderAmount, currency);
   const maxDiscount = toMoney(coupon.maxDiscountAmount, currency);
-  const expiryDate = formatExpiryDate(coupon.expiresAt);
+  const expiryDate = formatExpiryDate(coupon.expiresAt, locale);
   const description = coupon.description?.trim();
   const isCopied = copiedCode === coupon.code;
 
@@ -131,15 +144,20 @@ export const CouponPerkBanner = ({ coupons, currency }: CouponPerkBannerProps) =
               {t("eyebrow")}
             </p>
             <h2 className="mt-0.5 truncate text-[15px] font-black leading-tight text-[#171717] sm:text-lg">
-              {coupon.title || (discount ? t("headline", { discount }) : coupon.code)}
+              {coupon.title ||
+                (discount ? t("headline", { discount }) : coupon.code)}
             </h2>
           </div>
 
           <div className="mt-2 hidden h-8 w-px bg-[#F0D5D6] lg:block" />
 
           <p className="mt-2 min-w-0 truncate text-xs font-semibold text-[#6B7078] lg:mt-0 lg:flex-1">
-            {minOrder ? t("minimum", { amount: minOrder }) : description || t("browseOffer")}
-            {maxDiscount ? ` · ${t("maxDiscount", { amount: maxDiscount })}` : ""}
+            {minOrder
+              ? t("minimum", { amount: minOrder })
+              : description || t("browseOffer")}
+            {maxDiscount
+              ? ` · ${t("maxDiscount", { amount: maxDiscount })}`
+              : ""}
             {coupon.maxUsesPerCustomer ? ` · ${t("perCustomer")}` : ""}
           </p>
         </div>
@@ -200,7 +218,9 @@ export const CouponPerkBanner = ({ coupons, currency }: CouponPerkBannerProps) =
                 type="button"
                 onClick={() => setActiveIndex(index)}
                 className={`h-1.5 rounded-full transition-all ${
-                  index === activeIndex ? "w-5 bg-primary" : "w-1.5 bg-[#E8B9BE]"
+                  index === activeIndex
+                    ? "w-5 bg-primary"
+                    : "w-1.5 bg-[#E8B9BE]"
                 }`}
                 aria-label={`${t("coupon")} ${index + 1}`}
               />
