@@ -115,13 +115,13 @@ describe("message catalog completeness", () => {
   it("provides localized reservation contact placeholders", () => {
     expect(enMessages.reserveTable).toMatchObject({
       guestNamePlaceholder: "Enter your full name",
-      guestEmailPlaceholder: "you@example.com",
-      guestPhonePlaceholder: "+49 151 23456789",
+      guestEmailPlaceholder: "lena.mueller@beispiel.de",
+      guestPhonePlaceholder: "+49 30 12345678",
     });
     expect(deMessages.reserveTable).toMatchObject({
       guestNamePlaceholder: "Vollständigen Namen eingeben",
-      guestEmailPlaceholder: "name@beispiel.de",
-      guestPhonePlaceholder: "+49 151 23456789",
+      guestEmailPlaceholder: "lena.mueller@beispiel.de",
+      guestPhonePlaceholder: "+49 30 12345678",
     });
   });
 });

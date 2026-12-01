@@ -11,8 +11,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run lint && npm run typecheck && npm run check:i18n && npm test && npm run build",
-    "test:e2e:address": "playwright test e2e/address-first-confirm.spec.ts"
+    "check": "npm run lint && npm run typecheck && npm run check:i18n && npm run check:placeholders && npm test && npm run build",
+    "test:e2e:address": "playwright test e2e/address-first-confirm.spec.ts",
+    "check:placeholders": "node scripts/check-german-placeholders.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

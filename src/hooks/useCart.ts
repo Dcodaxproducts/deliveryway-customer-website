@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 
 import { useAuthContext } from "@/components/providers/auth-provider";
+import { resolveCheckoutErrorMessage } from "@/components/pages/Checkout/utils/checkout-errors";
 import {
   buildFixedDealCartItemsInput,
   buildSelectedFlexibleDealCartItemsInput,
@@ -558,6 +559,7 @@ export const useCart = (token: string | null): CartApi => {
 
 export const useAddDealToCart = (branchId?: string | null) => {
   const t = useTranslations("cart");
+  const checkoutT = useTranslations("checkout");
   const { token, user, renewGuestSession } = useAuthContext();
   const { context: domainContext } = useDomainContext();
   const { ensureCustomerSession } = useCart(token);
@@ -658,7 +660,13 @@ export const useAddDealToCart = (branchId?: string | null) => {
       toast.success(t("dealItemsAdded"));
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, t("failedAddDeal")));
+      toast.error(
+        resolveCheckoutErrorMessage(
+          { message: getApiErrorMessage(error, "") },
+          checkoutT,
+          t("failedAddDeal"),
+        ),
+      );
     },
   });
 };

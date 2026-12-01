@@ -379,8 +379,7 @@ function CheckoutPageContent() {
   );
   const preorderEnabled =
     homeQuery.data?.data.config?.ordering.preorderEnabled ?? true;
-  const tipsEnabled =
-    homeQuery.data?.data.config?.ordering.tipsEnabled ?? true;
+  const tipsEnabled = homeQuery.data?.data.config?.ordering.tipsEnabled ?? true;
   const homeBranch = useMemo(
     () => normalizeBranch(homeQuery.data?.data.branch),
     [homeQuery.data?.data.branch],
@@ -1437,15 +1436,11 @@ function CheckoutPageContent() {
           guestDeliveryAddressError === "streetInvalid"
         ) {
           document
-            .querySelector<HTMLInputElement>(
-              '[name="delivery-street"]',
-            )
+            .querySelector<HTMLInputElement>('[name="delivery-street"]')
             ?.focus();
         } else if (guestDeliveryAddressError === "houseNumberRequired") {
           document
-            .querySelector<HTMLInputElement>(
-              '[name="delivery-house-number"]',
-            )
+            .querySelector<HTMLInputElement>('[name="delivery-house-number"]')
             ?.focus();
         }
 
@@ -1947,7 +1942,13 @@ const OrderStripeCheckout = ({
       });
 
       if (error) {
-        toast.error(error.message || t("toast.paymentFailed"));
+        toast.error(
+          resolveCheckoutErrorMessage(
+            { code: "PAYMENT_PROVIDER_ERROR", message: error.message },
+            t,
+            t("toast.paymentFailed"),
+          ),
+        );
         return;
       }
 
