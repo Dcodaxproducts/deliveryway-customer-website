@@ -16,17 +16,36 @@ const address = {
 };
 
 const dismissAvailabilityPopup = async (page: Page) => {
-  const dismiss = page.getByRole("button", {
+  const addressDialog = page
+    .getByRole("dialog")
+    .filter({ hasText: /Neue Adresse|Add new address/i })
+    .last();
+  const availabilityDialog = page
+    .getByRole("dialog")
+    .filter({
+      has: page.getByRole("button", {
+        name: /Ich verstehe|Menü ansehen|I understand|View menu/i,
+      }),
+    })
+    .first();
+  const dismiss = availabilityDialog.getByRole("button", {
     name: /Ich verstehe|Menü ansehen|I understand|View menu/i,
   }).first();
+
+  if (await addressDialog.isVisible()) return;
 
   const appeared = await dismiss
     .waitFor({ state: "visible", timeout: 5_000 })
     .then(() => true)
     .catch(() => false);
 
-  if (appeared) {
-    await dismiss.click();
+  if (!appeared || await addressDialog.isVisible()) return;
+
+  try {
+    await dismiss.click({ timeout: 2_000 });
+  } catch (error) {
+    if (await addressDialog.isVisible()) return;
+    throw error;
   }
 };
 
@@ -308,11 +327,15 @@ test("stale authenticated saved-address selection prompts on reload", async ({ p
   );
 
   await page.goto("/");
+  const addressDialog = page
+    .getByRole("dialog")
+    .filter({ hasText: /Neue Adresse|Add new address/i });
+  await expect(addressDialog).toBeVisible();
+
   await dismissAvailabilityPopup(page);
+
   await expectActiveMode(page, /Lieferung|Delivery/i);
-  await expect(
-    page.getByRole("dialog").filter({ hasText: /Neue Adresse|Add new address/i }),
-  ).toBeVisible();
+  await expect(addressDialog).toBeVisible();
 });
 
 test("one real confirmation click persists the complete address and stays closed", async ({ page }) => {
