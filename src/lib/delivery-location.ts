@@ -20,9 +20,30 @@ export type StoredDeliveryLocation = GoogleLatLngLiteral & {
 
 export type SavedDeliveryAddressCandidate = {
   id: string;
+  street?: string;
+  houseNumber?: string;
+  area?: string;
+  postalCode?: string;
+  city?: string;
   lat?: string;
   lng?: string;
   isDefault?: boolean;
+};
+
+export type SelectedDeliveryAddressScope = {
+  hostname?: string | null;
+  restaurantId?: string | null;
+  branchId?: string | null;
+};
+
+type DeliveryCoverageBranch = {
+  address?: {
+    lat?: number | string | null;
+    lng?: number | string | null;
+  } | null;
+  settings?: {
+    deliveryConfig?: unknown;
+  } | null;
 };
 
 type AcceptDeliveryCoordinates = (
@@ -154,20 +175,203 @@ export const clearStoredDeliveryLocation = () => {
   safeRemoveLocalStorageItem(DELIVERY_LOCATION_STORAGE_KEY);
 };
 
-const getSelectedDeliveryAddressStorageKey = (userId: string) =>
-  `${SELECTED_DELIVERY_ADDRESS_STORAGE_PREFIX}:${userId}`;
+const normalizeScopePart = (value?: string | null) =>
+  encodeURIComponent(value?.trim().toLowerCase() || "unknown");
 
-export const getStoredSelectedDeliveryAddressId = (userId: string) =>
-  safeGetLocalStorageItem(getSelectedDeliveryAddressStorageKey(userId));
+const getSelectedDeliveryAddressStorageKey = (
+  userId: string,
+  scope?: SelectedDeliveryAddressScope,
+) =>
+  scope
+    ? `${SELECTED_DELIVERY_ADDRESS_STORAGE_PREFIX}:v2:${normalizeScopePart(scope.hostname)}:${normalizeScopePart(scope.restaurantId)}:${normalizeScopePart(scope.branchId)}:${encodeURIComponent(userId)}`
+    : `${SELECTED_DELIVERY_ADDRESS_STORAGE_PREFIX}:${userId}`;
+
+export const getStoredSelectedDeliveryAddressId = (
+  userId: string,
+  scope?: SelectedDeliveryAddressScope,
+) =>
+  safeGetLocalStorageItem(getSelectedDeliveryAddressStorageKey(userId, scope)) ??
+  (scope
+    ? safeGetLocalStorageItem(getSelectedDeliveryAddressStorageKey(userId))
+    : null);
 
 export const setStoredSelectedDeliveryAddressId = (
   userId: string,
   addressId: string,
+  scope?: SelectedDeliveryAddressScope,
 ) => {
   safeSetLocalStorageItem(
-    getSelectedDeliveryAddressStorageKey(userId),
+    getSelectedDeliveryAddressStorageKey(userId, scope),
     addressId,
   );
+
+  // Checkout still consumes the customer-scoped legacy key. Keep it in sync
+  // while Home uses the stricter storefront scope above.
+  if (scope) {
+    safeSetLocalStorageItem(
+      getSelectedDeliveryAddressStorageKey(userId),
+      addressId,
+    );
+  }
+};
+
+const getFiniteNumber = (value: unknown) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const getRecord = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
+const calculateDistanceKm = (
+  first: { lat: number; lng: number },
+  second: { lat: number; lng: number },
+) => {
+  const earthRadiusKm = 6371;
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const latitudeDelta = toRadians(second.lat - first.lat);
+  const longitudeDelta = toRadians(second.lng - first.lng);
+  const latitudeA = toRadians(first.lat);
+  const latitudeB = toRadians(second.lat);
+  const haversine =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(latitudeA) *
+      Math.cos(latitudeB) *
+      Math.sin(longitudeDelta / 2) ** 2;
+
+  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+};
+
+const isPointInPolygon = (
+  point: { lat: number; lng: number },
+  polygon: unknown,
+) => {
+  if (!Array.isArray(polygon) || polygon.length < 3) return false;
+
+  const coordinates = polygon
+    .map((entry) => {
+      const coordinate = getRecord(entry);
+      const lat = getFiniteNumber(coordinate?.lat);
+      const lng = getFiniteNumber(coordinate?.lng);
+      return lat === null || lng === null ? null : { lat, lng };
+    })
+    .filter((entry): entry is { lat: number; lng: number } => Boolean(entry));
+
+  if (coordinates.length < 3) return false;
+
+  let inside = false;
+  for (let index = 0, previous = coordinates.length - 1; index < coordinates.length; previous = index++) {
+    const currentPoint = coordinates[index];
+    const previousPoint = coordinates[previous];
+    const intersects =
+      currentPoint.lng > point.lng !== previousPoint.lng > point.lng &&
+      point.lat <
+        ((previousPoint.lat - currentPoint.lat) *
+          (point.lng - currentPoint.lng)) /
+          (previousPoint.lng - currentPoint.lng) +
+          currentPoint.lat;
+
+    if (intersects) inside = !inside;
+  }
+
+  return inside;
+};
+
+const isAddressInsideDeliveryArea = (
+  address: SavedDeliveryAddressCandidate,
+  branch?: DeliveryCoverageBranch | null,
+) => {
+  const deliveryConfig = getRecord(branch?.settings?.deliveryConfig);
+  if (!deliveryConfig) return true;
+
+  const addressLat = getFiniteNumber(address.lat);
+  const addressLng = getFiniteNumber(address.lng);
+  if (addressLat === null || addressLng === null) return false;
+
+  const mode = String(deliveryConfig.mode || "RADIUS").toUpperCase();
+  if (mode === "POSTAL_CODE") {
+    const postalCode = address.postalCode?.trim().toLowerCase();
+    return Boolean(
+      postalCode &&
+        Array.isArray(deliveryConfig.postalCodeRules) &&
+        deliveryConfig.postalCodeRules.some((entry) => {
+          const rule = getRecord(entry);
+          return String(rule?.postalCode || "").trim().toLowerCase() === postalCode;
+        }),
+    );
+  }
+
+  if (mode === "ZONE") {
+    return (
+      Array.isArray(deliveryConfig.zones) &&
+      deliveryConfig.zones.some((entry) =>
+        isPointInPolygon(
+          { lat: addressLat, lng: addressLng },
+          getRecord(entry)?.polygon,
+        ),
+      )
+    );
+  }
+
+  const branchLat = getFiniteNumber(branch?.address?.lat);
+  const branchLng = getFiniteNumber(branch?.address?.lng);
+  if (branchLat === null || branchLng === null) return false;
+
+  const distanceKm = calculateDistanceKm(
+    { lat: addressLat, lng: addressLng },
+    { lat: branchLat, lng: branchLng },
+  );
+
+  if (mode === "ZONE_BANDS") {
+    return (
+      Array.isArray(deliveryConfig.zoneBands) &&
+      deliveryConfig.zoneBands.some((entry) => {
+        const band = getRecord(entry);
+        const fromKm = getFiniteNumber(band?.fromKm);
+        const toKm = getFiniteNumber(band?.toKm);
+        return (
+          fromKm !== null &&
+          toKm !== null &&
+          distanceKm >= fromKm &&
+          distanceKm <= toKm
+        );
+      })
+    );
+  }
+
+  const radiusKm = getFiniteNumber(deliveryConfig.radiusKm);
+  return radiusKm !== null && radiusKm >= 0 && distanceKm <= radiusKm;
+};
+
+export const resolveConfirmedSavedDeliveryAddressId = ({
+  addresses,
+  storedAddressId,
+  branch,
+}: {
+  addresses: SavedDeliveryAddressCandidate[];
+  storedAddressId: string | null;
+  branch?: DeliveryCoverageBranch | null;
+}) => {
+  if (!storedAddressId) return null;
+
+  const selectedAddress = addresses.find(({ id }) => id === storedAddressId);
+  if (!selectedAddress) return null;
+
+  const lat = getFiniteNumber(selectedAddress.lat);
+  const lng = getFiniteNumber(selectedAddress.lng);
+  const hasCompleteAddress = Boolean(
+    hasStreetName(selectedAddress.street) &&
+      (selectedAddress.houseNumber?.trim() || selectedAddress.area?.trim()) &&
+      selectedAddress.city?.trim() &&
+      lat !== null &&
+      lng !== null,
+  );
+
+  return hasCompleteAddress && isAddressInsideDeliveryArea(selectedAddress, branch)
+    ? selectedAddress.id
+    : null;
 };
 
 export const resolvePreferredSavedDeliveryAddressId = ({

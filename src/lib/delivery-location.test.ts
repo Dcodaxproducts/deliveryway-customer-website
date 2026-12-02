@@ -9,6 +9,7 @@ import {
   formatStoredDeliveryAddress,
   hasRequiredDeliveryAddress,
   requiresDeliveryAddressCapture,
+  resolveConfirmedSavedDeliveryAddressId,
   resolvePreferredSavedDeliveryAddressId,
   setStoredSelectedDeliveryAddressId,
   setStoredDeliveryLocation,
@@ -229,5 +230,22 @@ describe("delivery location storage", () => {
         hasGuestLocation: true,
       }),
     ).toBe(false);
+  });
+
+  it("confirms only the selected complete saved address in the active delivery area", () => {
+    const addresses = [{ id: "address-1", street: "Katernberger Straße", houseNumber: "7-9", postalCode: "45327", city: "Essen", lat: "51.496563", lng: "7.0480415" }];
+    const branch = { address: { lat: 51.496504, lng: 7.048057 }, settings: { deliveryConfig: { mode: "RADIUS", radiusKm: 5 } } };
+
+    expect(resolveConfirmedSavedDeliveryAddressId({ addresses, storedAddressId: "address-1", branch })).toBe("address-1");
+    expect(resolveConfirmedSavedDeliveryAddressId({ addresses, storedAddressId: "deleted-address", branch })).toBeNull();
+    expect(resolveConfirmedSavedDeliveryAddressId({ addresses: [{ ...addresses[0], houseNumber: "" }], storedAddressId: "address-1", branch })).toBeNull();
+    expect(resolveConfirmedSavedDeliveryAddressId({ addresses: [{ ...addresses[0], lat: "52.5200", lng: "13.4050" }], storedAddressId: "address-1", branch })).toBeNull();
+  });
+
+  it("stores the selected address under hostname, restaurant, and branch scope", () => {
+    const scope = { hostname: "american-corner.de", restaurantId: "restaurant-1", branchId: "branch-1" };
+    setStoredSelectedDeliveryAddressId("customer-1", "address-1", scope);
+
+    expect(getStoredSelectedDeliveryAddressId("customer-1", scope)).toBe("address-1");
   });
 });

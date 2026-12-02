@@ -163,6 +163,65 @@ const storedAddress = {
   address,
 };
 
+const authenticatedUser = {
+  id: "customer-address-e2e",
+  email: "customer@american-corner.de",
+  role: "CUSTOMER",
+  tenantId: "cmrt14mgy000807pd06tuvsvf",
+  restaurantId: RESTAURANT_ID,
+  branchId: BRANCH_ID,
+  selectedOrderType: "DELIVERY",
+  branch: {
+    id: BRANCH_ID,
+    name: "American Corner",
+    restaurantId: RESTAURANT_ID,
+    isOnlyBranch: true,
+    selectedOrderType: "DELIVERY",
+    settings: { allowedOrderTypes: ["DELIVERY", "TAKEAWAY"] },
+  },
+};
+const savedAddress = {
+  id: "saved-address-1",
+  ...address,
+  lat: String(storedAddress.lat),
+  lng: String(storedAddress.lng),
+  isDefault: true,
+};
+const selectedAddressScopeKey =
+  `deliveryway:selected-delivery-address:v2:american-corner.de:${RESTAURANT_ID}:${BRANCH_ID}:${authenticatedUser.id}`;
+
+const mockAuthenticatedAddressBook = async (
+  page: Page,
+  addresses: Array<typeof savedAddress>,
+) => {
+  await page.route("**/api/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/v1/auth/me")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: authenticatedUser }),
+      });
+      return;
+    }
+    if (pathname.endsWith("/v1/addresses")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: addresses }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.addInitScript((user) => {
+    localStorage.setItem(
+      "auth",
+      JSON.stringify({ accessToken: "address-e2e-token", user }),
+    );
+  }, authenticatedUser);
+};
+
 const disableDelivery = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(disableDelivery);
   if (!value || typeof value !== "object") return value;
@@ -176,6 +235,85 @@ const disableDelivery = (value: unknown): unknown => {
     ]),
   );
 };
+
+test("authenticated selected saved address stays confirmed across two reloads", async ({ page }) => {
+  await mockAuthenticatedAddressBook(page, [savedAddress]);
+  await page.addInitScript(
+    ({ modeKey, locationKey, scopeKey, location }) => {
+      localStorage.setItem(modeKey, "delivery");
+      localStorage.setItem(locationKey, JSON.stringify(location));
+      localStorage.setItem(scopeKey, "saved-address-1");
+    },
+    {
+      modeKey: MODE_KEY,
+      locationKey: DELIVERY_LOCATION_KEY,
+      scopeKey: selectedAddressScopeKey,
+      location: storedAddress,
+    },
+  );
+
+  await page.goto("/");
+  await dismissAvailabilityPopup(page);
+  const expectedAddress = "Katernberger Straße 7-9, 45327 Essen";
+  const originalStoredAddress = await page.evaluate(
+    (key) => localStorage.getItem(key),
+    DELIVERY_LOCATION_KEY,
+  );
+
+  for (let reload = 0; reload < 2; reload += 1) {
+    await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
+    await expectActiveMode(page, /Lieferung|Delivery/i);
+    await expect(
+      page.getByRole("main").getByText(expectedAddress, { exact: true }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), DELIVERY_LOCATION_KEY),
+    ).toBe(originalStoredAddress);
+    await page.reload();
+    await dismissAvailabilityPopup(page);
+  }
+
+  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
+  await expectActiveMode(page, /Lieferung|Delivery/i);
+  await expect(
+    page.getByRole("main").getByText(expectedAddress, { exact: true }),
+  ).toBeVisible();
+});
+
+test("authenticated first visit prompts until a saved address is explicitly selected", async ({ page }) => {
+  await mockAuthenticatedAddressBook(page, [savedAddress]);
+  await page.goto("/");
+  await dismissAvailabilityPopup(page);
+
+  await page.getByRole("button", { name: /Lieferung|Delivery/i }).click();
+  await expect(
+    page.getByRole("dialog").filter({ hasText: /Neue Adresse|Add new address/i }),
+  ).toBeVisible();
+});
+
+test("stale authenticated saved-address selection prompts on reload", async ({ page }) => {
+  await mockAuthenticatedAddressBook(page, [savedAddress]);
+  await page.addInitScript(
+    ({ modeKey, locationKey, scopeKey, location }) => {
+      localStorage.setItem(modeKey, "delivery");
+      localStorage.setItem(locationKey, JSON.stringify(location));
+      localStorage.setItem(scopeKey, "deleted-address");
+    },
+    {
+      modeKey: MODE_KEY,
+      locationKey: DELIVERY_LOCATION_KEY,
+      scopeKey: selectedAddressScopeKey,
+      location: storedAddress,
+    },
+  );
+
+  await page.goto("/");
+  await dismissAvailabilityPopup(page);
+  await expectActiveMode(page, /Lieferung|Delivery/i);
+  await expect(
+    page.getByRole("dialog").filter({ hasText: /Neue Adresse|Add new address/i }),
+  ).toBeVisible();
+});
 
 test("one real confirmation click persists the complete address and stays closed", async ({ page }) => {
   await page.goto("/");

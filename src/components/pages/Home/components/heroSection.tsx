@@ -51,8 +51,9 @@ import {
   getStoredSelectedDeliveryAddressId,
   hasRequiredDeliveryAddress,
   requiresDeliveryAddressCapture,
-  resolvePreferredSavedDeliveryAddressId,
+  resolveConfirmedSavedDeliveryAddressId,
   setStoredSelectedDeliveryAddressId,
+  type SelectedDeliveryAddressScope,
 } from "@/lib/delivery-location";
 import {
   resolveHttpsImageUrl,
@@ -97,12 +98,12 @@ export const HeroSection = ({
 }: HeroSectionProps) => {
   const t = useTranslations("home.hero");
   const router = useRouter();
-  const { user, setUser, token } = useAuthContext();
+  const { user, setUser, token, loading: authLoading } = useAuthContext();
   const userId = user?.id ?? null;
   const { get } = useCheckout(token);
   const resolvedHeroImage = resolveHttpsImageUrl(heroImage, "/hero.png");
   const branchSearchRef = useRef<HTMLDivElement | null>(null);
-  const deliveryAddressPromptedRef = useRef(false);
+  const addressValidationSequenceRef = useRef(0);
   const [mode, setMode] = useState<BranchSearchMode>("pickup");
   const [showResults, setShowResults] = useState(false);
   const [isCheckingDeliveryAddresses, setIsCheckingDeliveryAddresses] =
@@ -112,6 +113,15 @@ export const HeroSection = ({
     useState(false);
   const [deliveryLocationDraft, setDeliveryLocationDraft] =
     useState<DeliveryLocationDraft | null>(null);
+  const deliveryAddressStatusRef = useRef<
+    "idle" | "checking" | "confirmed" | "required"
+  >("idle");
+  const setDeliveryAddressStatus = useCallback(
+    (status: "idle" | "checking" | "confirmed" | "required") => {
+      deliveryAddressStatusRef.current = status;
+    },
+    [],
+  );
   const {
     coordinates,
     locationLabel,
@@ -144,6 +154,15 @@ export const HeroSection = ({
       user?.tenantId ??
       "",
   ).trim() || null;
+  const selectedAddressScope = useMemo<SelectedDeliveryAddressScope>(
+    () => ({
+      hostname:
+        typeof window === "undefined" ? null : window.location.hostname,
+      restaurantId: fulfillmentPreferenceRestaurantId,
+      branchId: selectedBranch?.id ?? null,
+    }),
+    [fulfillmentPreferenceRestaurantId, selectedBranch?.id],
+  );
   const isSingleBranchRestaurant = Boolean(selectedBranch?.isOnlyBranch);
   const showBranchLocationControls = shouldShowBranchLocationControls(
     selectedBranch?.isOnlyBranch,
@@ -304,33 +323,49 @@ export const HeroSection = ({
     [fulfillmentPreferenceRestaurantId, selectedBranch, setUser],
   );
 
-  const rememberSelectedDeliveryAddress = useCallback(
+  const resolveConfirmedDeliveryAddress = useCallback(
     (savedAddresses: Awaited<ReturnType<typeof fetchAddresses>>) => {
-      if (!userId) return;
+      if (!userId) return null;
 
-      const addressId = resolvePreferredSavedDeliveryAddressId({
+      const addressId = resolveConfirmedSavedDeliveryAddressId({
         addresses: savedAddresses,
-        location: getStoredDeliveryLocation(),
-        storedAddressId: getStoredSelectedDeliveryAddressId(userId),
+        storedAddressId: getStoredSelectedDeliveryAddressId(
+          userId,
+          selectedAddressScope,
+        ),
+        branch: selectedBranch,
       });
 
       if (addressId) {
-        setStoredSelectedDeliveryAddressId(userId, addressId);
+        setStoredSelectedDeliveryAddressId(
+          userId,
+          addressId,
+          selectedAddressScope,
+        );
       }
+
+      return addressId;
     },
-    [userId],
+    [selectedAddressScope, selectedBranch, userId],
   );
 
   useEffect(() => {
+    if (mode !== "delivery") {
+      addressValidationSequenceRef.current += 1;
+      setDeliveryAddressStatus("idle");
+      return;
+    }
+
+    if (!isDeliveryLocationHydrated || authLoading) return;
     if (
-      mode !== "delivery" ||
-      !isDeliveryLocationHydrated ||
-      deliveryAddressPromptedRef.current
+      !hasAddressBookSession &&
+      deliveryAddressStatusRef.current === "confirmed"
     ) {
       return;
     }
 
-    deliveryAddressPromptedRef.current = true;
+    const validationSequence = addressValidationSequenceRef.current + 1;
+    addressValidationSequenceRef.current = validationSequence;
 
     if (!hasAddressBookSession) {
       if (
@@ -339,44 +374,59 @@ export const HeroSection = ({
           hasGuestLocation: hasCompleteGuestDeliveryAddress,
         })
       ) {
+        setDeliveryAddressStatus("required");
         setDeliveryLocationDialogOpen(true);
+      } else {
+        setDeliveryAddressStatus("confirmed");
+        setDeliveryLocationDialogOpen(false);
       }
       return;
     }
 
     void (async () => {
       try {
+        setDeliveryAddressStatus("checking");
         setIsCheckingDeliveryAddresses(true);
         const savedAddresses = await fetchAddresses({ get });
-        rememberSelectedDeliveryAddress(savedAddresses);
+        if (addressValidationSequenceRef.current !== validationSequence) return;
 
-        if (
-          requiresDeliveryAddressCapture({
-            usesSavedAddresses: true,
-            savedAddressCount: savedAddresses.length,
-          })
-        ) {
+        const confirmedAddressId =
+          resolveConfirmedDeliveryAddress(savedAddresses);
+        if (!confirmedAddressId) {
+          setDeliveryAddressStatus("required");
           setAddressModalOpen(true);
           toast.info(t("addDeliveryAddressFirst"));
+          return;
         }
+
+        setDeliveryAddressStatus("confirmed");
+        setAddressModalOpen(false);
+        setDeliveryLocationDialogOpen(false);
       } catch {
+        if (addressValidationSequenceRef.current !== validationSequence) return;
+        setDeliveryAddressStatus("required");
         toast.error(t("addressCheckFailed"));
       } finally {
-        setIsCheckingDeliveryAddresses(false);
+        if (addressValidationSequenceRef.current === validationSequence) {
+          setIsCheckingDeliveryAddresses(false);
+        }
       }
     })();
   }, [
+    authLoading,
     get,
     hasAddressBookSession,
     isDeliveryLocationHydrated,
     mode,
-    rememberSelectedDeliveryAddress,
+    resolveConfirmedDeliveryAddress,
     hasCompleteGuestDeliveryAddress,
     t,
   ]);
 
   const handleModeChange = async (nextMode: BranchSearchMode) => {
     if (nextMode !== "delivery") {
+      setAddressModalOpen(false);
+      setDeliveryLocationDialogOpen(false);
       applyModeChange(nextMode);
       return;
     }
@@ -385,14 +435,11 @@ export const HeroSection = ({
       try {
         setIsCheckingDeliveryAddresses(true);
         const savedAddresses = await fetchAddresses({ get });
-        rememberSelectedDeliveryAddress(savedAddresses);
+        const confirmedAddressId =
+          resolveConfirmedDeliveryAddress(savedAddresses);
 
-        if (
-          requiresDeliveryAddressCapture({
-            usesSavedAddresses: true,
-            savedAddressCount: savedAddresses.length,
-          })
-        ) {
+        if (!confirmedAddressId) {
+          setDeliveryAddressStatus("required");
           setAddressModalOpen(true);
           toast.info(t("addDeliveryAddressFirst"));
           return;
@@ -413,6 +460,7 @@ export const HeroSection = ({
       return;
     }
 
+    setDeliveryAddressStatus("confirmed");
     applyModeChange(nextMode);
   };
 
@@ -434,14 +482,11 @@ export const HeroSection = ({
       try {
         setIsCheckingDeliveryAddresses(true);
         const savedAddresses = await fetchAddresses({ get });
-        rememberSelectedDeliveryAddress(savedAddresses);
+        const confirmedAddressId =
+          resolveConfirmedDeliveryAddress(savedAddresses);
 
-        if (
-          requiresDeliveryAddressCapture({
-            usesSavedAddresses: true,
-            savedAddressCount: savedAddresses.length,
-          })
-        ) {
+        if (!confirmedAddressId) {
+          setDeliveryAddressStatus("required");
           setAddressModalOpen(true);
           toast.info(t("addDeliveryAddressFirst"));
           return;
@@ -537,10 +582,7 @@ export const HeroSection = ({
       return;
     }
 
-    // Mark this prompt handled before delivery mode/location updates can render.
-    // Otherwise the prompt effect can observe delivery mode while persisted
-    // location visibility is still catching up and reopen the dialog.
-    deliveryAddressPromptedRef.current = true;
+    setDeliveryAddressStatus("confirmed");
     acceptCoordinates(
       deliveryLocationDraft.coordinates,
       deliveryLocationDraft.label,
@@ -707,8 +749,13 @@ export const HeroSection = ({
             onOpenChange={setAddressModalOpen}
             onSuccess={(address) => {
               if (userId && address?.id) {
-                setStoredSelectedDeliveryAddressId(userId, String(address.id));
+                setStoredSelectedDeliveryAddressId(
+                  userId,
+                  String(address.id),
+                  selectedAddressScope,
+                );
               }
+              setDeliveryAddressStatus("confirmed");
               setAddressModalOpen(false);
               applyModeChange("delivery");
               toast.success(t("deliveryAddressSaved"));
