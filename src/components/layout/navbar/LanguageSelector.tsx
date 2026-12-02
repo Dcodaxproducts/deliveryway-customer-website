@@ -25,7 +25,7 @@ type LanguageSelectorProps = {
 const getShortLocaleLabel = (locale: AppLocale) => locale.toUpperCase();
 
 export function LanguageSelector({ className }: LanguageSelectorProps) {
-  const { locale, setLocale, isLocaleReady } = useAppLocale();
+  const { locale, setLocale } = useAppLocale();
   const t = useTranslations("navigation");
 
   const handleValueChange = (value: string) => {
@@ -36,7 +36,7 @@ export function LanguageSelector({ className }: LanguageSelectorProps) {
 
   return (
     <Select
-      value={isLocaleReady ? locale : "en"}
+      value={locale}
       onValueChange={handleValueChange}
     >
       <SelectTrigger
@@ -47,7 +47,7 @@ export function LanguageSelector({ className }: LanguageSelectorProps) {
         )}
       >
         <SelectValue>
-          {isLocaleReady ? getShortLocaleLabel(locale) : "EN"}
+          {getShortLocaleLabel(locale)}
         </SelectValue>
       </SelectTrigger>
       <SelectContent align="end" className="rounded-xl border-gray-100 shadow-xl">

@@ -53,7 +53,7 @@ test.beforeEach(async ({ page, request }) => {
   const homeBody = await homeResponse.body();
   productionHomeJson = homeBody.toString("utf8");
 
-  await page.route("https://api.delivery-way.de/**", async (route) => {
+  await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     const body = url.pathname.endsWith("/domain-context")
       ? domainBody
@@ -151,7 +151,9 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 const expectActiveMode = async (page: Page, name: RegExp) => {
-  await expect(page.getByRole("button", { name })).toHaveClass(/bg-primary/);
+  await expect(
+    page.locator("main button.bg-primary").filter({ hasText: name }),
+  ).toHaveCount(1);
 };
 
 const storedAddress = {
@@ -235,7 +237,7 @@ test("pickup remains selected after reload", async ({ page }) => {
   expect(await page.evaluate((key) => localStorage.getItem(key), MODE_KEY)).toBe("pickup");
 });
 
-test("missing or incomplete address safely falls back to pickup", async ({ page }) => {
+test("stored delivery survives reload while address capture remains enforced", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(
     ({ modeKey, locationKey }) => {
@@ -254,8 +256,135 @@ test("missing or incomplete address safely falls back to pickup", async ({ page 
   await page.reload();
   await dismissAvailabilityPopup(page);
 
-  await expectActiveMode(page, /Abholung|Pickup/i);
-  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
+  await expectActiveMode(page, /Lieferung|Delivery/i);
+  await expect(
+    page
+      .locator('[role="dialog"][data-state="open"]')
+      .filter({ hasText: /Lieferstandort|delivery location|Lieferadresse/i })
+      .last(),
+  ).toBeVisible();
+});
+
+test("custom-domain header omits the restaurant location chip", async ({ page }) => {
+  await page.goto("/");
+  await dismissAvailabilityPopup(page);
+
+  await expect(page.locator("nav").getByText("American Corner", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("main").getByRole("heading", { name: "American Corner" }),
+  ).toBeVisible();
+});
+
+test("switching to German updates all visible ordering copy atomically", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("deliveryway-customer-locale", "en");
+  });
+  await page.goto("/");
+  await dismissAvailabilityPopup(page);
+
+  await expect(page.getByText("Ready to order?", { exact: true })).toBeVisible();
+  await page.getByRole("combobox", { name: /Change language/i }).click();
+  await page.getByRole("option", { name: "Deutsch" }).click();
+
+  await expect(page.getByText("Bereit zum Bestellen?", { exact: true })).toBeVisible();
+  await expect(page.getByText("Live-Verfolgung", { exact: true })).toBeVisible();
+  await expect(page.getByText("Beste Angebote", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lieferung" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abholung" })).toBeVisible();
+  await expect(page.getByText("Ready to order?", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Live tracking", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Best offers", { exact: true })).toHaveCount(0);
+});
+
+test("deal cart shows one package row and one charged total without component pseudo-prices", async ({ page }) => {
+  const user = {
+    id: "customer-e2e",
+    email: "guest@american-corner.de",
+    role: "GUEST",
+    tenantId: RESTAURANT_ID,
+    isGuest: true,
+    restaurantId: RESTAURANT_ID,
+    branchId: BRANCH_ID,
+    branch: {
+      id: BRANCH_ID,
+      name: "American Corner",
+      restaurantId: RESTAURANT_ID,
+      isOnlyBranch: true,
+      settings: { allowedOrderTypes: ["DELIVERY", "TAKEAWAY"] },
+    },
+    selectedOrderType: "DELIVERY",
+  };
+  const cart = {
+    success: true,
+    data: {
+      items: [
+        {
+          id: "deal-row-1",
+          type: "DEAL",
+          name: "Komplett Angebot Pizza",
+          price: 24.9,
+          unitPrice: 24.9,
+          unitPriceWithModifiers: 35.4,
+          modifiersTotal: 10.5,
+          lineTotal: 35.4,
+          quantity: 1,
+          dealId: "deal-1",
+          deal: { id: "deal-1", code: "DEAL-81DEA723", fixedPrice: 24.9 },
+          includedItems: [
+            {
+              id: "bun",
+              name: "20. Pizza Bun",
+              quantity: 1,
+              selectedModifiers: [
+                { id: "cheese", name: "Käserand", quantity: 2, total: 6 },
+                { id: "cream", name: "Sweet-Chili", quantity: 1, total: 1.5 },
+              ],
+            },
+          ],
+        },
+      ],
+      quote: {
+        currency: "EUR",
+        subtotal: 35.4,
+        deliveryFee: 0,
+        totalAmount: 35.4,
+        payableAmount: 35.4,
+      },
+    },
+  };
+
+  await page.route("**/api/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/v1/auth/me")) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: user }) });
+      return;
+    }
+    if (pathname.endsWith("/v1/cart")) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(cart) });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.addInitScript(({ user }) => {
+    localStorage.setItem("deliveryway-customer-locale", "de");
+    localStorage.setItem("deliveryway.checkoutType", "delivery");
+    localStorage.setItem("auth", JSON.stringify({ accessToken: "e2e-token", user }));
+  }, { user });
+
+  await page.goto("/checkout");
+  const packageTitle = page.getByRole("heading", { name: "Komplett Angebot Pizza" });
+  await expect(packageTitle).toBeVisible();
+  const packageRow = packageTitle.locator("xpath=ancestor::div[contains(@class,'group')][1]");
+
+  await expect(packageRow.getByText("Komplett Angebot Pizza", { exact: true })).toHaveCount(1);
+  await expect(packageRow.getByText("Angebot enthält", { exact: true })).toBeVisible();
+  await expect(packageRow.getByText("20. Pizza Bun", { exact: true })).toBeVisible();
+  await expect(packageRow.getByText("Käserand × 2", { exact: true })).toBeVisible();
+  await expect(packageRow.getByText("Sweet-Chili", { exact: true })).toBeVisible();
+  await expect(packageRow.getByText(/Berechneter Gesamtpreis/)).toBeVisible();
+  await expect(packageRow.getByText(/6[,.]00/)).toHaveCount(0);
+  await expect(packageRow.getByText(/1[,.]50/)).toHaveCount(0);
+  await expect(packageRow.getByText(/35[,.]40/)).toHaveCount(1);
 });
 
 test("mode preference does not leak across restaurant or domain scopes", async ({ page }) => {
@@ -284,7 +413,7 @@ test("stored delivery falls back when the restaurant disables delivery", async (
   const pickupOnlyHomeBody = Buffer.from(
     JSON.stringify(disableDelivery(JSON.parse(productionHomeJson))),
   );
-  await page.route("https://api.delivery-way.de/**", async (route) => {
+  await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     if (!url.pathname.endsWith("/home")) {
       await route.fallback();

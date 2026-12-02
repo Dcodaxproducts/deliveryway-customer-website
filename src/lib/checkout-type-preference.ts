@@ -54,28 +54,20 @@ export const resolveSelectedCheckoutType = (
 export const resolveHomeCheckoutType = ({
   availableTypes,
   storedPreference,
-  hasValidDeliveryAddress,
 }: {
   availableTypes: readonly CheckoutTypePreference[];
   storedPreference: CheckoutTypePreference | null;
-  hasValidDeliveryAddress: boolean;
 }): CheckoutTypePreference | null => {
   if (storedPreference === "pickup" && availableTypes.includes("pickup")) {
     return "pickup";
   }
 
-  if (
-    storedPreference === "delivery" &&
-    hasValidDeliveryAddress &&
-    availableTypes.includes("delivery")
-  ) {
+  if (storedPreference === "delivery" && availableTypes.includes("delivery")) {
     return "delivery";
   }
 
   if (availableTypes.includes("pickup")) return "pickup";
-  if (hasValidDeliveryAddress && availableTypes.includes("delivery")) {
-    return "delivery";
-  }
+  if (availableTypes.includes("delivery")) return "delivery";
 
   return availableTypes[0] ?? null;
 };

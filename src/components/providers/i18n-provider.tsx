@@ -151,6 +151,7 @@ export function I18nProvider({ children }: I18nProviderProps) {
   return (
     <I18nContext.Provider value={contextValue}>
       <NextIntlClientProvider
+        key={locale}
         locale={locale}
         messages={messagesByLocale[locale]}
         timeZone="UTC"

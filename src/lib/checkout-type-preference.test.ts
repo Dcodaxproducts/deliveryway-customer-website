@@ -71,21 +71,13 @@ describe("checkout type preference", () => {
     expect(resolveSelectedCheckoutType(undefined, null)).toBe("delivery");
   });
 
-  it("restores delivery only when it is available and the address is valid", () => {
+  it("restores the canonical delivery preference before address validation", () => {
     expect(
       resolveHomeCheckoutType({
         availableTypes: ["delivery", "pickup"],
         storedPreference: "delivery",
-        hasValidDeliveryAddress: true,
       }),
     ).toBe("delivery");
-    expect(
-      resolveHomeCheckoutType({
-        availableTypes: ["delivery", "pickup"],
-        storedPreference: "delivery",
-        hasValidDeliveryAddress: false,
-      }),
-    ).toBe("pickup");
   });
 
   it("preserves pickup and falls back to pickup when delivery is unavailable", () => {
@@ -93,14 +85,12 @@ describe("checkout type preference", () => {
       resolveHomeCheckoutType({
         availableTypes: ["delivery", "pickup"],
         storedPreference: "pickup",
-        hasValidDeliveryAddress: true,
       }),
     ).toBe("pickup");
     expect(
       resolveHomeCheckoutType({
         availableTypes: ["pickup"],
         storedPreference: "delivery",
-        hasValidDeliveryAddress: true,
       }),
     ).toBe("pickup");
   });

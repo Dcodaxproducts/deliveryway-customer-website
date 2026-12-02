@@ -25,7 +25,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { useAuthContext } from "@/hooks/useAuth";
 import { useAuth } from "@/hooks/useAuth";
 import useMenu from "@/hooks/useMenu";
-import { BranchSwitcher } from "@/components/common/branch-selector/BranchSwitcher";
 import { BrandLogo } from "@/components/common/BrandLogo";
 import { CouponPerkBanner } from "@/components/layout/navbar/CouponPerkBanner";
 import { LanguageSelector } from "@/components/layout/navbar/LanguageSelector";
@@ -716,7 +715,6 @@ export const Navbar = () => {
                 <Search size={18} className="shrink-0 text-primary" />
               </button>
 
-              <BranchSwitcher presentation="navbar" />
               <LanguageSelector className="h-10 rounded-full border-none bg-[#F7F7F8]/90 px-3.5 text-[#20242A] shadow-none hover:bg-[#F1F2F4]" />
 
               {showActiveGroupOrderLink ? (
@@ -1182,11 +1180,6 @@ export const Navbar = () => {
             >
               <Search />
             </button>
-
-            <BranchSwitcher
-              presentation="navbar"
-              className="w-full justify-between"
-            />
 
             {showActiveGroupOrderLink ? (
               <Link

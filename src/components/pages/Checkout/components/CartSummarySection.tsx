@@ -1516,31 +1516,17 @@ export function CartSummarySection({
                                             1,
                                             toNumber(modifier.quantity, 1),
                                           );
-                                          const modifierTotal = toNumber(
-                                            modifier.total,
-                                            0,
-                                          );
-
                                           return (
                                             <div
                                               key={String(modifierKey)}
-                                              className="flex items-center justify-between gap-3 text-[11px] text-gray-500"
+                                              className="text-[11px] text-gray-500"
                                             >
-                                              <span className="min-w-0 truncate">
+                                              <span className="block min-w-0 truncate">
                                                 {modifier.name}
                                                 {modifierQuantity > 1
                                                   ? ` × ${modifierQuantity}`
                                                   : ""}
                                               </span>
-                                              {modifierTotal > 0 ? (
-                                                <span className="shrink-0 font-medium text-gray-600">
-                                                  +
-                                                  {formatCurrency(
-                                                    modifierTotal,
-                                                    currency,
-                                                  )}
-                                                </span>
-                                              ) : null}
                                             </div>
                                           );
                                         },
@@ -1683,11 +1669,13 @@ export function CartSummarySection({
                                     {addonQty > 1 ? ` × ${addonQty}` : ""}
                                   </span>
 
-                                  <span className="shrink-0 font-medium text-gray-700">
-                                    {addonTotal > 0
-                                      ? `+${formatCurrency(addonTotal, currency)}`
-                                      : t("free")}
-                                  </span>
+                                  {!isDealItem ? (
+                                    <span className="shrink-0 font-medium text-gray-700">
+                                      {addonTotal > 0
+                                        ? `+${formatCurrency(addonTotal, currency)}`
+                                        : t("free")}
+                                    </span>
+                                  ) : null}
                                 </div>
                               );
                             })}
@@ -1717,6 +1705,11 @@ export function CartSummarySection({
 
                       <div className="flex justify-between py-[4px]">
                         <div>
+                          {isDealItem ? (
+                            <p className="text-[11px] font-semibold text-gray-500">
+                              {t("chargedTotalIncludingExtras")}
+                            </p>
+                          ) : null}
                           {itemDiscountDisplay ? (
                             <div className="flex flex-wrap items-baseline gap-2">
                               <span className="text-sm font-medium text-gray-400 line-through decoration-gray-400">

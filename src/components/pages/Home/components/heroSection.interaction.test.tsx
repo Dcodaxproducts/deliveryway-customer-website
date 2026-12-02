@@ -223,7 +223,7 @@ describe("homepage first delivery-address confirmation", () => {
     await expectActiveMode("pickupPanelTitle");
   });
 
-  it("falls back to pickup when a stored delivery preference has no valid address", async () => {
+  it("restores delivery before prompting for an incomplete address", async () => {
     setStoredHomeCheckoutTypePreference("delivery", { restaurantId });
     localStorage.setItem(
       "deliveryway:last-user-location",
@@ -235,8 +235,8 @@ describe("homepage first delivery-address confirmation", () => {
 
     renderHero();
 
-    await expectActiveMode("pickupPanelTitle");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await expectActiveMode("deliveryPanelTitle");
+    expect(await screen.findByRole("dialog")).not.toBeNull();
   });
 
   it("falls back to pickup when the restaurant no longer offers delivery", async () => {

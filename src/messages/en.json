@@ -1087,6 +1087,7 @@
     "editItem": "Edit {name}",
     "removeItem": "Remove {name}",
     "dealIncludes": "Deal includes",
+    "chargedTotalIncludingExtras": "Charged total (including paid extras)",
     "includedItemFallback": "Included item",
     "size": "Size",
     "pickupPriceEach": "Pickup price: +{price} each",

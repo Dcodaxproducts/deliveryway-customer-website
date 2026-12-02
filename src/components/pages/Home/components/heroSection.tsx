@@ -269,7 +269,6 @@ export const HeroSection = ({
       storedPreference: getStoredHomeCheckoutTypePreference({
         restaurantId: fulfillmentPreferenceRestaurantId,
       }),
-      hasValidDeliveryAddress: hasCompleteGuestDeliveryAddress,
     });
 
     if (preferredMode) {
@@ -278,7 +277,6 @@ export const HeroSection = ({
   }, [
     availableModes,
     fulfillmentPreferenceRestaurantId,
-    hasCompleteGuestDeliveryAddress,
     isDeliveryLocationHydrated,
   ]);
 
