@@ -1,8 +1,14 @@
-import { safeGetLocalStorageItem, safeSetLocalStorageItem } from "@/lib/browser-storage";
+import {
+  safeGetLocalStorageItem,
+  safeRemoveLocalStorageItem,
+  safeSetLocalStorageItem,
+} from "@/lib/browser-storage";
+import type { StoredDeliveryLocation } from "@/lib/delivery-location";
 import type { BranchOrderType } from "@/types/branches";
 
 const CHECKOUT_TYPE_PREFERENCE_KEY = "deliveryway.checkoutType";
 const HOME_CHECKOUT_TYPE_PREFERENCE_PREFIX = "deliveryway.home.checkoutType.v1";
+const HOME_FULFILLMENT_PREFERENCE_PREFIX = "deliveryway.home.fulfillment.v2";
 
 export type CheckoutTypePreference = "delivery" | "pickup";
 
@@ -10,6 +16,19 @@ export type HomeCheckoutTypePreferenceScope = {
   restaurantId?: string | null;
   host?: string | null;
 };
+
+export type HomeFulfillmentPreferenceScope = HomeCheckoutTypePreferenceScope & {
+  branchId?: string | null;
+  customerId?: string | null;
+};
+
+export type HomeFulfillmentPreference =
+  | { mode: "pickup" }
+  | {
+      mode: "delivery";
+      addressId?: string;
+      deliveryLocation?: StoredDeliveryLocation;
+    };
 
 const normalizeScopePart = (value?: string | null) =>
   value?.trim().toLowerCase() || null;
@@ -33,8 +52,29 @@ export const getHomeCheckoutTypePreferenceStorageKey = ({
   ].join(":");
 };
 
+export const getHomeFulfillmentPreferenceStorageKey = ({
+  restaurantId,
+  branchId,
+  customerId,
+  host,
+}: HomeFulfillmentPreferenceScope): string | null => {
+  const parts = [
+    normalizeScopePart(host ?? getCurrentHost()),
+    normalizeScopePart(restaurantId),
+    normalizeScopePart(branchId),
+    normalizeScopePart(customerId),
+  ];
+
+  if (parts.some((part) => !part)) return null;
+
+  return [
+    HOME_FULFILLMENT_PREFERENCE_PREFIX,
+    ...parts.map((part) => encodeURIComponent(part as string)),
+  ].join(":");
+};
+
 export const orderTypeToCheckoutType = (
-  orderType?: BranchOrderType | null
+  orderType?: BranchOrderType | null,
 ): CheckoutTypePreference | null => {
   if (orderType === "TAKEAWAY") return "pickup";
   if (orderType === "DELIVERY") return "delivery";
@@ -42,7 +82,7 @@ export const orderTypeToCheckoutType = (
 };
 
 export const checkoutTypeToOrderType = (
-  checkoutType: CheckoutTypePreference
+  checkoutType: CheckoutTypePreference,
 ): BranchOrderType => (checkoutType === "pickup" ? "TAKEAWAY" : "DELIVERY");
 
 export const resolveSelectedCheckoutType = (
@@ -79,7 +119,7 @@ export const getStoredCheckoutTypePreference = (): CheckoutTypePreference | null
 };
 
 export const setStoredCheckoutTypePreference = (
-  checkoutType: CheckoutTypePreference
+  checkoutType: CheckoutTypePreference,
 ) => {
   safeSetLocalStorageItem(CHECKOUT_TYPE_PREFERENCE_KEY, checkoutType);
 };
@@ -102,4 +142,49 @@ export const setStoredHomeCheckoutTypePreference = (
   if (!storageKey) return;
 
   safeSetLocalStorageItem(storageKey, checkoutType);
+};
+
+export const getStoredHomeFulfillmentPreference = (
+  scope: HomeFulfillmentPreferenceScope,
+): HomeFulfillmentPreference | null => {
+  const storageKey = getHomeFulfillmentPreferenceStorageKey(scope);
+  if (!storageKey) return null;
+
+  const stored = safeGetLocalStorageItem(storageKey);
+  if (!stored) return null;
+
+  try {
+    const preference = JSON.parse(stored) as HomeFulfillmentPreference;
+    if (preference.mode === "pickup") return { mode: "pickup" };
+    if (preference.mode !== "delivery") return null;
+
+    return {
+      mode: "delivery",
+      ...(typeof preference.addressId === "string"
+        ? { addressId: preference.addressId }
+        : {}),
+      ...(preference.deliveryLocation
+        ? { deliveryLocation: preference.deliveryLocation }
+        : {}),
+    };
+  } catch {
+    return null;
+  }
+};
+
+export const setStoredHomeFulfillmentPreference = (
+  preference: HomeFulfillmentPreference,
+  scope: HomeFulfillmentPreferenceScope,
+) => {
+  const storageKey = getHomeFulfillmentPreferenceStorageKey(scope);
+  if (!storageKey) return;
+
+  safeSetLocalStorageItem(storageKey, JSON.stringify(preference));
+};
+
+export const clearLegacyHomeCheckoutTypePreference = (
+  scope: HomeCheckoutTypePreferenceScope,
+) => {
+  const storageKey = getHomeCheckoutTypePreferenceStorageKey(scope);
+  if (storageKey) safeRemoveLocalStorageItem(storageKey);
 };

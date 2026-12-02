@@ -223,7 +223,7 @@ describe("homepage first delivery-address confirmation", () => {
     await expectActiveMode("pickupPanelTitle");
   });
 
-  it("restores delivery before prompting for an incomplete address", async () => {
+  it("downgrades stale delivery silently and prompts only after explicit Delivery", async () => {
     setStoredHomeCheckoutTypePreference("delivery", { restaurantId });
     localStorage.setItem(
       "deliveryway:last-user-location",
@@ -235,7 +235,10 @@ describe("homepage first delivery-address confirmation", () => {
 
     renderHero();
 
-    await expectActiveMode("deliveryPanelTitle");
+    await expectActiveMode("pickupPanelTitle");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "deliveryPanelTitle" }));
     expect(await screen.findByRole("dialog")).not.toBeNull();
   });
 

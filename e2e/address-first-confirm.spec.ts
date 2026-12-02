@@ -5,6 +5,8 @@ const RESTAURANT_ID = "cmrt14mh8000907pdvayjjgst";
 const BRANCH_ID = "cmrt14mhg000a07pdu8kkphk6";
 const MODE_KEY =
   "deliveryway.home.checkoutType.v1:american-corner.de:cmrt14mh8000907pdvayjjgst";
+const GUEST_FULFILLMENT_KEY =
+  `deliveryway.home.fulfillment.v2:american-corner.de:${RESTAURANT_ID}:${BRANCH_ID}:guest`;
 let productionHomeJson = "";
 const address = {
   street: "Katernberger Straße",
@@ -299,10 +301,19 @@ test("authenticated selected saved address stays confirmed across two reloads", 
   ).toBeVisible();
 });
 
-test("authenticated first visit prompts until a saved address is explicitly selected", async ({ page }) => {
+test("clean first visit and two reloads stay pickup until explicit Delivery", async ({ page }) => {
   await mockAuthenticatedAddressBook(page, [savedAddress]);
   await page.goto("/");
   await dismissAvailabilityPopup(page);
+
+  for (let visit = 0; visit < 3; visit += 1) {
+    await expectActiveMode(page, /Abholung|Pickup/i);
+    await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
+    if (visit < 2) {
+      await page.reload();
+      await dismissAvailabilityPopup(page);
+    }
+  }
 
   await page.getByRole("button", { name: /Lieferung|Delivery/i }).click();
   await expect(
@@ -310,7 +321,7 @@ test("authenticated first visit prompts until a saved address is explicitly sele
   ).toBeVisible();
 });
 
-test("stale authenticated saved-address selection prompts on reload", async ({ page }) => {
+test("stale Delivery reload downgrades silently and prompts only after explicit Delivery", async ({ page }) => {
   await mockAuthenticatedAddressBook(page, [savedAddress]);
   await page.addInitScript(
     ({ modeKey, locationKey, scopeKey, location }) => {
@@ -327,15 +338,17 @@ test("stale authenticated saved-address selection prompts on reload", async ({ p
   );
 
   await page.goto("/");
-  const addressDialog = page
-    .getByRole("dialog")
-    .filter({ hasText: /Neue Adresse|Add new address/i });
-  await expect(addressDialog).toBeVisible();
-
   await dismissAvailabilityPopup(page);
 
-  await expectActiveMode(page, /Lieferung|Delivery/i);
-  await expect(addressDialog).toBeVisible();
+  await expectActiveMode(page, /Abholung|Pickup/i);
+  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
+  expect(await page.evaluate((key) => localStorage.getItem(key), MODE_KEY)).toBeNull();
+  expect(await page.evaluate((key) => localStorage.getItem(key), selectedAddressScopeKey)).toBeNull();
+
+  await page.getByRole("button", { name: /Lieferung|Delivery/i }).click();
+  await expect(
+    page.getByRole("dialog").filter({ hasText: /Neue Adresse|Add new address/i }),
+  ).toBeVisible();
 });
 
 test("one real confirmation click persists the complete address and stays closed", async ({ page }) => {
@@ -372,17 +385,19 @@ test("one real confirmation click persists the complete address and stays closed
     lng: 7.0480415,
     address,
   });
-  const persistedModeEntries = await page.evaluate(() =>
-    Object.entries(localStorage).filter(([key]) =>
-      key.startsWith("deliveryway.home.checkoutType.v1:"),
+  expect(await page.evaluate((key) => localStorage.getItem(key), MODE_KEY)).toBeNull();
+  expect(
+    JSON.parse(
+      (await page.evaluate((key) => localStorage.getItem(key), GUEST_FULFILLMENT_KEY)) ?? "null",
     ),
-  );
-  expect(persistedModeEntries).toEqual([[MODE_KEY, "delivery"]]);
+  ).toMatchObject({ mode: "delivery", deliveryLocation: storedAddress });
 
-  await page.reload();
-  await dismissAvailabilityPopup(page);
-  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
-  await expectActiveMode(page, /Lieferung|Delivery/i);
+  for (let reload = 0; reload < 2; reload += 1) {
+    await page.reload();
+    await dismissAvailabilityPopup(page);
+    await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
+    await expectActiveMode(page, /Lieferung|Delivery/i);
+  }
 });
 
 test("pickup remains selected after reload", async ({ page }) => {
@@ -395,10 +410,15 @@ test("pickup remains selected after reload", async ({ page }) => {
   await dismissAvailabilityPopup(page);
 
   await expectActiveMode(page, /Abholung|Pickup/i);
-  expect(await page.evaluate((key) => localStorage.getItem(key), MODE_KEY)).toBe("pickup");
+  expect(await page.evaluate((key) => localStorage.getItem(key), MODE_KEY)).toBeNull();
+  expect(
+    JSON.parse(
+      (await page.evaluate((key) => localStorage.getItem(key), GUEST_FULFILLMENT_KEY)) ?? "null",
+    ),
+  ).toEqual({ mode: "pickup" });
 });
 
-test("stored delivery survives reload while address capture remains enforced", async ({ page }) => {
+test("legacy incomplete delivery reload downgrades to pickup without a modal", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(
     ({ modeKey, locationKey }) => {
@@ -417,7 +437,10 @@ test("stored delivery survives reload while address capture remains enforced", a
   await page.reload();
   await dismissAvailabilityPopup(page);
 
-  await expectActiveMode(page, /Lieferung|Delivery/i);
+  await expectActiveMode(page, /Abholung|Pickup/i);
+  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
+
+  await page.getByRole("button", { name: /Lieferung|Delivery/i }).click();
   await expect(
     page
       .locator('[role="dialog"][data-state="open"]')

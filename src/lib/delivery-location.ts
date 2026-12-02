@@ -195,6 +195,16 @@ export const getStoredSelectedDeliveryAddressId = (
     ? safeGetLocalStorageItem(getSelectedDeliveryAddressStorageKey(userId))
     : null);
 
+export const clearStoredSelectedDeliveryAddressId = (
+  userId: string,
+  scope?: SelectedDeliveryAddressScope,
+) => {
+  safeRemoveLocalStorageItem(getSelectedDeliveryAddressStorageKey(userId, scope));
+  if (scope) {
+    safeRemoveLocalStorageItem(getSelectedDeliveryAddressStorageKey(userId));
+  }
+};
+
 export const setStoredSelectedDeliveryAddressId = (
   userId: string,
   addressId: string,
@@ -343,6 +353,47 @@ const isAddressInsideDeliveryArea = (
 
   const radiusKm = getFiniteNumber(deliveryConfig.radiusKm);
   return radiusKm !== null && radiusKm >= 0 && distanceKm <= radiusKm;
+};
+
+export const isConfirmedGuestDeliveryLocation = (
+  location: StoredDeliveryLocation | null,
+  branch?: DeliveryCoverageBranch | null,
+) => {
+  if (!location || !hasRequiredDeliveryAddress(location)) return false;
+
+  return isAddressInsideDeliveryArea(
+    {
+      id: "guest-location",
+      street: location.address?.street,
+      houseNumber: location.address?.houseNumber,
+      postalCode: location.address?.postalCode,
+      city: location.address?.city,
+      lat: String(location.lat),
+      lng: String(location.lng),
+    },
+    branch,
+  );
+};
+
+export const savedDeliveryAddressToStoredLocation = (
+  address: SavedDeliveryAddressCandidate,
+): StoredDeliveryLocation | null => {
+  const lat = getFiniteNumber(address.lat);
+  const lng = getFiniteNumber(address.lng);
+  if (lat === null || lng === null) return null;
+
+  const location: StoredDeliveryLocation = {
+    lat,
+    lng,
+    address: {
+      street: address.street,
+      houseNumber: address.houseNumber || address.area,
+      postalCode: address.postalCode,
+      city: address.city,
+    },
+  };
+
+  return hasRequiredDeliveryAddress(location) ? location : null;
 };
 
 export const resolveConfirmedSavedDeliveryAddressId = ({

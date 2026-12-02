@@ -2,14 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   checkoutTypeToOrderType,
+  clearLegacyHomeCheckoutTypePreference,
   getHomeCheckoutTypePreferenceStorageKey,
+  getHomeFulfillmentPreferenceStorageKey,
   getStoredCheckoutTypePreference,
   getStoredHomeCheckoutTypePreference,
+  getStoredHomeFulfillmentPreference,
   orderTypeToCheckoutType,
   resolveHomeCheckoutType,
   resolveSelectedCheckoutType,
   setStoredCheckoutTypePreference,
   setStoredHomeCheckoutTypePreference,
+  setStoredHomeFulfillmentPreference,
 } from "@/lib/checkout-type-preference";
 
 const storage = new Map<string, string>();
@@ -93,6 +97,44 @@ describe("checkout type preference", () => {
         storedPreference: "delivery",
       }),
     ).toBe("pickup");
+  });
+
+  it("stores mode and confirmed address atomically under the full storefront scope", () => {
+    const scope = {
+      host: "american-corner.de",
+      restaurantId: "restaurant-a",
+      branchId: "branch-a",
+      customerId: "customer-a",
+    };
+    const deliveryLocation = {
+      lat: 51.49,
+      lng: 7.04,
+      address: { street: "Main Street", houseNumber: "7", city: "Essen" },
+    };
+
+    setStoredHomeFulfillmentPreference(
+      { mode: "delivery", addressId: "address-a", deliveryLocation },
+      scope,
+    );
+
+    expect(getStoredHomeFulfillmentPreference(scope)).toEqual({
+      mode: "delivery",
+      addressId: "address-a",
+      deliveryLocation,
+    });
+    expect(
+      getStoredHomeFulfillmentPreference({ ...scope, customerId: "customer-b" }),
+    ).toBeNull();
+    expect(getHomeFulfillmentPreferenceStorageKey(scope)).toContain(
+      "american-corner.de:restaurant-a:branch-a:customer-a",
+    );
+  });
+
+  it("clears the legacy mode key after migration", () => {
+    const scope = { host: "american-corner.de", restaurantId: "restaurant-a" };
+    setStoredHomeCheckoutTypePreference("delivery", scope);
+    clearLegacyHomeCheckoutTypePreference(scope);
+    expect(getStoredHomeCheckoutTypePreference(scope)).toBeNull();
   });
 
   it("isolates Home preferences by domain and restaurant", () => {
