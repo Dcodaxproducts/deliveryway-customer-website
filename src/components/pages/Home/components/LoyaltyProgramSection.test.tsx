@@ -11,6 +11,7 @@ import {
 } from "./LoyaltyProgramSection";
 
 const loyaltyQueryMock = vi.hoisted(() => vi.fn());
+const isCustomerAccountUserMock = vi.hoisted(() => vi.fn(() => true));
 
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: { id: "customer-1" }, token: "token" }),
@@ -18,8 +19,16 @@ vi.mock("@/hooks/useAuth", () => ({
 vi.mock("@/hooks/useLoyalty", () => ({
   useCustomerLoyaltyQuery: loyaltyQueryMock,
 }));
-vi.mock("@/lib/auth", () => ({ isCustomerAccountUser: () => true }));
-vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
+vi.mock("@/lib/auth", () => ({
+  isCustomerAccountUser: isCustomerAccountUserMock,
+}));
+vi.mock("next-intl", () => ({
+  useTranslations:
+    () => (key: string, values?: Record<string, number>) =>
+      key === "guestEstimate"
+        ? key + ":" + String(values?.points ?? 0)
+        : key,
+}));
 vi.mock("next/link", () => ({
   default: ({
     children,
@@ -35,6 +44,8 @@ vi.mock("next/link", () => ({
 afterEach(() => {
   cleanup();
   loyaltyQueryMock.mockReset();
+  isCustomerAccountUserMock.mockReset();
+  isCustomerAccountUserMock.mockReturnValue(true);
 });
 
 describe("LoyaltyProgramSection", () => {
@@ -59,7 +70,26 @@ describe("LoyaltyProgramSection", () => {
     expect(
       screen.getByRole("link", { name: "signIn" }).getAttribute("href"),
     ).toBe("/auth/login");
-    expect(screen.getByText("guestEstimate")).toBeTruthy();
+    expect(screen.getByText("guestEstimate:24")).toBeTruthy();
+  });
+
+  it("passes the current cart amount to the guest loyalty prompt", () => {
+    isCustomerAccountUserMock.mockReturnValue(false);
+
+    render(
+      <LoyaltyProgramSection
+        program={{
+          isActive: true,
+          pointsPerCurrencyUnit: 0.1,
+          currencyAmountPerPoint: 0.5,
+          minimumRedeemPoints: 50,
+        }}
+        currency="EUR"
+        eligibleAmount={100}
+      />,
+    );
+
+    expect(screen.getByText("guestEstimate:10")).toBeTruthy();
   });
 
   it("uses the backend floor rounding rule and never returns negative points", () => {

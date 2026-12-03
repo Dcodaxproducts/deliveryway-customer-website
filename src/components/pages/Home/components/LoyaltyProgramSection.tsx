@@ -108,6 +108,7 @@ export function LoyaltyRegistrationPrompt({
 export function LoyaltyProgramSection({
   program,
   currency,
+  eligibleAmount,
 }: LoyaltyPromptProps) {
   const t = useTranslations("home.loyalty");
   const { user, token } = useAuth();
@@ -119,7 +120,13 @@ export function LoyaltyProgramSection({
   });
 
   if (!isCustomer || !token) {
-    return <LoyaltyRegistrationPrompt program={program} currency={currency} />;
+    return (
+      <LoyaltyRegistrationPrompt
+        program={program}
+        currency={currency}
+        eligibleAmount={eligibleAmount}
+      />
+    );
   }
 
   if (loyaltyQuery.isLoading) {

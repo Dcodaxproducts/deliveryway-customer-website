@@ -1061,7 +1061,7 @@
     "clearCart": "Warenkorb leeren",
     "backendError": "Backend-Fehler",
     "errors": {
-      "outsideDeliveryArea": "An diese Adresse können wir nicht liefern. Wählen Sie eine andere Adresse oder Abholung.",
+      "outsideDeliveryArea": "Leider ist die Adresse außerhalb unseres Liefergebiets.",
       "missingDeliveryAddress": "Fügen Sie eine Lieferadresse hinzu, bevor Sie fortfahren.",
       "incompleteDeliveryAddress": "Vervollständigen Sie Straße, Hausnummer, Ort und Postleitzahl und bestätigen Sie dann die Kartenposition.",
       "deliveryConfigurationUnavailable": "Die Lieferung kann für diese Adresse derzeit nicht berechnet werden. Wählen Sie Abholung oder kontaktieren Sie das Restaurant.",

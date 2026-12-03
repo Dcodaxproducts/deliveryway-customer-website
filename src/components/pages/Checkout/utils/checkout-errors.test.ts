@@ -12,6 +12,12 @@ const translator = (messages: { checkout: unknown }) => (key: string) => {
 };
 
 describe("resolveCheckoutErrorMessage", () => {
+  it("uses the approved German delivery-area wording", () => {
+    expect(de.checkout.errors.outsideDeliveryArea).toBe(
+      "Leider ist die Adresse außerhalb unseres Liefergebiets.",
+    );
+  });
+
   it.each(Object.entries(CHECKOUT_ERROR_CODE_KEYS))(
     "maps backend code %s in both locales",
     (code, key) => {
