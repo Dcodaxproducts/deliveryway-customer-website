@@ -17,6 +17,7 @@ import type {
   HomeConfig,
   HomeContactInfo,
   HomeFooter,
+  HomeLoyaltyProgram,
   HomeRestaurant,
 } from "../types/home";
 import { normalizeHomeGiftCards } from "../types/gift-cards";
@@ -85,6 +86,53 @@ const normalizeHomeRestaurant = (value: unknown): HomeRestaurant | null => {
   }
 
   return value;
+};
+
+const getFiniteNumber = (value: unknown): number | null => {
+  if (
+    typeof value !== "number" &&
+    !(typeof value === "string" && value.trim())
+  ) {
+    return null;
+  }
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const normalizeHomeLoyaltyProgram = (
+  value: unknown,
+): HomeLoyaltyProgram | null => {
+  if (!isRecord(value) || typeof value.isActive !== "boolean") {
+    return null;
+  }
+
+  const pointsPerCurrencyUnit = getFiniteNumber(value.pointsPerCurrencyUnit);
+  const currencyAmountPerPoint = getFiniteNumber(value.currencyAmountPerPoint);
+  const minimumRedeemPoints = getFiniteNumber(value.minimumRedeemPoints);
+  const pointsExpiryDays =
+    value.pointsExpiryDays === null || value.pointsExpiryDays === undefined
+      ? null
+      : getFiniteNumber(value.pointsExpiryDays);
+
+  if (
+    pointsPerCurrencyUnit === null ||
+    currencyAmountPerPoint === null ||
+    minimumRedeemPoints === null ||
+    (value.pointsExpiryDays !== null &&
+      value.pointsExpiryDays !== undefined &&
+      pointsExpiryDays === null)
+  ) {
+    return null;
+  }
+
+  return {
+    isActive: value.isActive,
+    pointsPerCurrencyUnit,
+    currencyAmountPerPoint,
+    minimumRedeemPoints,
+    pointsExpiryDays,
+  };
 };
 
 const getString = (value: unknown) => {
@@ -185,6 +233,7 @@ const normalizeHomeData = (value: unknown): CustomerHomeData => {
 
   return {
     restaurant: normalizeHomeRestaurant(record.restaurant),
+    loyaltyProgram: normalizeHomeLoyaltyProgram(record.loyaltyProgram),
     config: normalizeHomeConfig(record.config),
     branch: isHomeBranch(record.branch) ? record.branch : null,
     contactInfo: normalizeHomeContactInfo(record.contactInfo),

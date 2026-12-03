@@ -22,6 +22,13 @@ describe("getHome", () => {
     getRequestMock.mockResolvedValue({
       data: {
         restaurant: { name: "Demo" },
+        loyaltyProgram: {
+          isActive: true,
+          pointsPerCurrencyUnit: "0.1",
+          currencyAmountPerPoint: "0.5",
+          minimumRedeemPoints: "50",
+          pointsExpiryDays: "90",
+        },
         config: {
           currency: "USD",
           branding: { theme: { primaryColor: "#111111" } },
@@ -49,6 +56,13 @@ describe("getHome", () => {
       "/customer-app/home?restaurantId=restaurant-1",
     );
     expect(response.data.restaurant?.name).toBe("Demo");
+    expect(response.data.loyaltyProgram).toEqual({
+      isActive: true,
+      pointsPerCurrencyUnit: 0.1,
+      currencyAmountPerPoint: 0.5,
+      minimumRedeemPoints: 50,
+      pointsExpiryDays: 90,
+    });
     expect(response.data.config?.currency).toBe("USD");
     expect(response.data.config?.ordering).toEqual({
       preorderEnabled: false,
@@ -58,6 +72,23 @@ describe("getHome", () => {
     expect(response.data.giftCards?.isEnabled).toBe(true);
     expect(response.data.giftCards?.items[0].amount).toBe(2500);
     expect(response.data.cuisines).toHaveLength(1);
+  });
+
+  it("rejects malformed loyalty programs instead of rendering misleading values", async () => {
+    getRequestMock.mockResolvedValue({
+      data: {
+        loyaltyProgram: {
+          isActive: true,
+          pointsPerCurrencyUnit: "not-a-number",
+          currencyAmountPerPoint: 0.5,
+          minimumRedeemPoints: 50,
+        },
+      },
+    });
+
+    const response = await getHome("restaurant-1", "branch-1");
+
+    expect(response.data.loyaltyProgram).toBeNull();
   });
 
   it("defaults missing ordering controls to enabled", async () => {
