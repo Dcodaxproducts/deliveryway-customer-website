@@ -174,9 +174,12 @@ export const HeroSection = ({
       host: typeof window === "undefined" ? null : window.location.hostname,
       restaurantId: fulfillmentPreferenceRestaurantId,
       branchId: selectedBranch?.id ?? null,
-      customerId: userId ?? "guest",
+      // Guest IDs are implementation details of renewable sessions. A stable
+      // guest scope keeps a confirmed address across session renewal/reload,
+      // while host/restaurant/branch still prevent storefront leakage.
+      customerId: userId && !isGuestUser(user) ? userId : "guest",
     }),
-    [fulfillmentPreferenceRestaurantId, selectedBranch?.id, userId],
+    [fulfillmentPreferenceRestaurantId, selectedBranch?.id, user, userId],
   );
   const isSingleBranchRestaurant = Boolean(selectedBranch?.isOnlyBranch);
   const showBranchLocationControls = shouldShowBranchLocationControls(
@@ -345,6 +348,7 @@ export const HeroSection = ({
     (
       savedAddresses: Awaited<ReturnType<typeof fetchAddresses>>,
       preferredAddressId?: string | null,
+      allowConfirmedPreferenceFallback = false,
     ) => {
       if (!userId) return null;
 
@@ -354,6 +358,7 @@ export const HeroSection = ({
           preferredAddressId ??
           getStoredSelectedDeliveryAddressId(userId, selectedAddressScope),
         branch: selectedBranch,
+        allowConfirmedPreferenceFallback,
       });
 
       if (!addressId) return null;
@@ -432,6 +437,7 @@ export const HeroSection = ({
           scopedPreference?.mode === "delivery"
             ? scopedPreference.addressId
             : undefined,
+          scopedPreference?.mode === "delivery",
         );
         if (!confirmed) {
           if (userId) {

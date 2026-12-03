@@ -12,6 +12,17 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const testState = vi.hoisted(() => ({
+  auth: {
+    user: { id: "guest-1", isGuest: true, role: "GUEST" },
+    token: null as string | null,
+    loading: false,
+    setUser: vi.fn(),
+  },
+  addresses: [] as Array<Record<string, unknown>>,
+  addressDelayMs: 0,
+}));
+
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
 }));
@@ -25,11 +36,7 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/hooks/useAuth", () => ({
-  useAuthContext: () => ({
-    user: { id: "guest-1", isGuest: true },
-    token: null,
-    setUser: vi.fn(),
-  }),
+  useAuthContext: () => testState.auth,
 }));
 
 vi.mock("@/hooks/useBranches", () => ({
@@ -40,12 +47,22 @@ vi.mock("@/hooks/useCheckout", () => ({
   useCheckout: () => ({ get: vi.fn() }),
 }));
 
+vi.mock("@/services/profile", () => ({
+  fetchAddresses: async () => {
+    if (testState.addressDelayMs > 0) {
+      await new Promise((resolve) => window.setTimeout(resolve, testState.addressDelayMs));
+    }
+    return testState.addresses;
+  },
+}));
+
 vi.mock("@/components/common/ResilientImage", () => ({
   ResilientImage: () => <div data-testid="hero-image" />,
 }));
 
 vi.mock("@/components/forms/AddressModal", () => ({
-  AddressModal: () => null,
+  AddressModal: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="authenticated-address-modal" /> : null,
 }));
 
 vi.mock("@/components/ui/dialog", () => ({
@@ -103,7 +120,11 @@ vi.mock("@/lib/branch-selector", () => ({
   shouldShowBranchLocationControls: () => true,
 }));
 
-import { setStoredHomeCheckoutTypePreference } from "@/lib/checkout-type-preference";
+import {
+  setStoredHomeCheckoutTypePreference,
+  setStoredHomeFulfillmentPreference,
+} from "@/lib/checkout-type-preference";
+import { setStoredSelectedDeliveryAddressId } from "@/lib/delivery-location";
 import { HeroSection } from "./heroSection";
 
 const restaurantId = "restaurant-american-corner";
@@ -147,6 +168,14 @@ describe("homepage first delivery-address confirmation", () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    testState.auth = {
+      user: { id: "guest-1", isGuest: true, role: "GUEST" },
+      token: null,
+      loading: false,
+      setUser: vi.fn(),
+    };
+    testState.addresses = [];
+    testState.addressDelayMs = 0;
   });
 
   afterEach(() => {
@@ -256,5 +285,110 @@ describe("homepage first delivery-address confirmation", () => {
 
     await expectActiveMode("pickupPanelTitle");
     expect(screen.queryByRole("button", { name: "deliveryPanelTitle" })).toBeNull();
+  });
+
+  it("waits for authenticated saved-address hydration without reopening the modal", async () => {
+    testState.auth = {
+      user: { id: "customer-1", isGuest: false, role: "CUSTOMER" },
+      token: "token",
+      loading: false,
+      setUser: vi.fn(),
+    };
+    testState.addressDelayMs = 40;
+    testState.addresses = [{
+      id: "address-1",
+      street: "Katernberger Straße",
+      houseNumber: "7-9",
+      postalCode: "45327",
+      city: "Essen",
+      lat: "51.496563",
+      lng: "7.0480415",
+    }];
+    const scope = { host: window.location.hostname, restaurantId, branchId: branch.id, customerId: "customer-1" };
+    setStoredHomeFulfillmentPreference({ mode: "delivery", addressId: "address-1" }, scope);
+    setStoredSelectedDeliveryAddressId("customer-1", "address-1", {
+      hostname: window.location.hostname,
+      restaurantId,
+      branchId: branch.id,
+    });
+
+    renderHero();
+    expect(screen.queryByTestId("authenticated-address-modal")).toBeNull();
+    await expectActiveMode("deliveryPanelTitle");
+    expect(screen.queryByTestId("authenticated-address-modal")).toBeNull();
+  });
+
+  it("recovers a confirmed authenticated preference when the save response omitted its id", async () => {
+    testState.auth = {
+      user: { id: "customer-1", isGuest: false, role: "CUSTOMER" },
+      token: "token",
+      loading: false,
+      setUser: vi.fn(),
+    };
+    testState.addresses = [{
+      id: "address-1", street: "Katernberger Straße", houseNumber: "7-9",
+      city: "Essen", lat: "51.496563", lng: "7.0480415", isDefault: true,
+    }];
+    setStoredHomeFulfillmentPreference(
+      { mode: "delivery" },
+      { host: window.location.hostname, restaurantId, branchId: branch.id, customerId: "customer-1" },
+    );
+
+    renderHero();
+    await expectActiveMode("deliveryPanelTitle");
+    expect(screen.queryByTestId("authenticated-address-modal")).toBeNull();
+  });
+
+  it("keeps a confirmed guest address across renewable guest session ids", async () => {
+    setStoredHomeFulfillmentPreference(
+      { mode: "delivery", deliveryLocation: storedLocation },
+      { host: window.location.hostname, restaurantId, branchId: branch.id, customerId: "guest" },
+    );
+    const firstMount = renderHero();
+    await expectActiveMode("deliveryPanelTitle");
+    firstMount.unmount();
+
+    testState.auth.user = { id: "guest-2", isGuest: true, role: "GUEST" };
+    renderHero();
+    await expectActiveMode("deliveryPanelTitle");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not reuse a delivery address from another restaurant scope", async () => {
+    setStoredHomeFulfillmentPreference(
+      { mode: "delivery", deliveryLocation: storedLocation },
+      { host: window.location.hostname, restaurantId: "other-restaurant", branchId: branch.id, customerId: "guest" },
+    );
+
+    renderHero();
+    await expectActiveMode("pickupPanelTitle");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "deliveryPanelTitle" }));
+    expect(await screen.findByRole("dialog")).not.toBeNull();
+  });
+
+  it("does not leak an authenticated address into the guest scope after logout", async () => {
+    testState.auth = {
+      user: { id: "customer-1", isGuest: false, role: "CUSTOMER" },
+      token: "token", loading: false, setUser: vi.fn(),
+    };
+    testState.addresses = [{
+      id: "address-1", street: "Katernberger Straße", houseNumber: "7-9",
+      city: "Essen", lat: "51.496563", lng: "7.0480415", isDefault: true,
+    }];
+    setStoredHomeFulfillmentPreference(
+      { mode: "delivery", addressId: "address-1" },
+      { host: window.location.hostname, restaurantId, branchId: branch.id, customerId: "customer-1" },
+    );
+    const view = renderHero();
+    await expectActiveMode("deliveryPanelTitle");
+
+    testState.auth = {
+      user: { id: "guest-2", isGuest: true, role: "GUEST" },
+      token: null, loading: false, setUser: vi.fn(),
+    };
+    view.rerender(<HeroSection restaurantId={restaurantId} branch={branch} />);
+    await expectActiveMode("pickupPanelTitle");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -240,6 +240,10 @@ describe("delivery location storage", () => {
     expect(resolveConfirmedSavedDeliveryAddressId({ addresses, storedAddressId: "deleted-address", branch })).toBeNull();
     expect(resolveConfirmedSavedDeliveryAddressId({ addresses: [{ ...addresses[0], houseNumber: "" }], storedAddressId: "address-1", branch })).toBeNull();
     expect(resolveConfirmedSavedDeliveryAddressId({ addresses: [{ ...addresses[0], lat: "52.5200", lng: "13.4050" }], storedAddressId: "address-1", branch })).toBeNull();
+    expect(resolveConfirmedSavedDeliveryAddressId({ addresses, storedAddressId: null, branch })).toBeNull();
+    expect(resolveConfirmedSavedDeliveryAddressId({ addresses, storedAddressId: null, branch, allowConfirmedPreferenceFallback: true })).toBe("address-1");
+    expect(resolveConfirmedSavedDeliveryAddressId({ addresses: [{ ...addresses[0], isDefault: true }, { ...addresses[0], id: "address-2" }], storedAddressId: null, branch, allowConfirmedPreferenceFallback: true })).toBe("address-1");
+    expect(resolveConfirmedSavedDeliveryAddressId({ addresses: [{ ...addresses[0], id: "address-1" }, { ...addresses[0], id: "address-2" }], storedAddressId: null, branch, allowConfirmedPreferenceFallback: true })).toBeNull();
   });
 
   it("stores the selected address under hostname, restaurant, and branch scope", () => {

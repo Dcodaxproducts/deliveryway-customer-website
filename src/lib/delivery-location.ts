@@ -400,14 +400,19 @@ export const resolveConfirmedSavedDeliveryAddressId = ({
   addresses,
   storedAddressId,
   branch,
+  allowConfirmedPreferenceFallback = false,
 }: {
   addresses: SavedDeliveryAddressCandidate[];
   storedAddressId: string | null;
   branch?: DeliveryCoverageBranch | null;
+  allowConfirmedPreferenceFallback?: boolean;
 }) => {
-  if (!storedAddressId) return null;
-
-  const selectedAddress = addresses.find(({ id }) => id === storedAddressId);
+  const selectedAddress = storedAddressId
+    ? addresses.find(({ id }) => id === storedAddressId)
+    : allowConfirmedPreferenceFallback
+      ? addresses.find(({ isDefault }) => isDefault) ??
+        (addresses.length === 1 ? addresses[0] : undefined)
+      : undefined;
   if (!selectedAddress) return null;
 
   const lat = getFiniteNumber(selectedAddress.lat);
