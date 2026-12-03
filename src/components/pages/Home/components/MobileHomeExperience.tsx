@@ -43,7 +43,9 @@ type MobileHomeExperienceProps = {
   currency?: string | null;
   checkoutType?: CheckoutType;
   availableCheckoutTypes?: CheckoutTypePreference[];
-  onCheckoutTypeChange?: (checkoutType: CheckoutTypePreference) => void;
+  onCheckoutTypeChange?: (
+    checkoutType: CheckoutTypePreference,
+  ) => boolean | void;
 };
 
 const getCategoryImage = (category: HomeCategory) =>
@@ -175,8 +177,9 @@ export function MobileHomeExperience({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => {
-                    setSelectedCheckoutType(option);
-                    onCheckoutTypeChange?.(option);
+                    if (onCheckoutTypeChange?.(option) !== false) {
+                      setSelectedCheckoutType(option);
+                    }
                   }}
                   className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none ${
                     isSelected

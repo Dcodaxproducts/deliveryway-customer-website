@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkoutTypeToOrderType,
   clearLegacyHomeCheckoutTypePreference,
+  clearStoredAuthenticatedHomeFulfillmentPreferences,
   getHomeCheckoutTypePreferenceStorageKey,
   getHomeFulfillmentPreferenceStorageKey,
   getStoredCheckoutTypePreference,
@@ -30,6 +31,10 @@ Object.assign(localStorageMock, {
   getItem: vi.fn((key: string) => storage.get(key) ?? null),
   setItem: vi.fn((key: string, value: string) => storage.set(key, value)),
   removeItem: vi.fn((key: string) => storage.delete(key)),
+  key: vi.fn((index: number) => Array.from(storage.keys())[index] ?? null),
+});
+Object.defineProperty(localStorageMock, "length", {
+  get: () => storage.size,
 });
 
 Object.defineProperty(windowMock, "localStorage", {
@@ -128,6 +133,85 @@ describe("checkout type preference", () => {
     expect(getHomeFulfillmentPreferenceStorageKey(scope)).toContain(
       "american-corner.de:restaurant-a:branch-a:customer-a",
     );
+  });
+
+  it("defaults a first visit to pickup until a scoped confirmation exists", () => {
+    const scope = {
+      host: "american-corner.de",
+      restaurantId: "restaurant-a",
+      branchId: "branch-a",
+      customerId: "guest",
+    };
+
+    expect(getStoredHomeFulfillmentPreference(scope)?.mode ?? "pickup").toBe(
+      "pickup",
+    );
+  });
+
+  it("keeps guest delivery across guest-session renewal and canonical host aliases", () => {
+    const deliveryLocation = {
+      lat: 51.49,
+      lng: 7.04,
+      address: { street: "Main Street", houseNumber: "7", city: "Essen" },
+    };
+    const scope = {
+      host: "www.AMERICAN-CORNER.DE.",
+      restaurantId: "restaurant-a",
+      branchId: "branch-a",
+      customerId: "guest",
+    };
+    setStoredHomeFulfillmentPreference(
+      { mode: "delivery", deliveryLocation },
+      scope,
+    );
+
+    expect(
+      getStoredHomeFulfillmentPreference({
+        ...scope,
+        host: "american-corner.de",
+      }),
+    ).toEqual({ mode: "delivery", deliveryLocation });
+  });
+
+  it("clears only the signed-in customer's preferences on logout", () => {
+    const baseScope = {
+      host: "american-corner.de",
+      restaurantId: "restaurant-a",
+      branchId: "branch-a",
+    };
+    setStoredHomeFulfillmentPreference(
+      { mode: "delivery", addressId: "address-a" },
+      { ...baseScope, customerId: "customer-a" },
+    );
+    setStoredHomeFulfillmentPreference(
+      { mode: "delivery", addressId: "address-b" },
+      { ...baseScope, customerId: "customer-b" },
+    );
+    setStoredHomeFulfillmentPreference(
+      { mode: "pickup" },
+      { ...baseScope, customerId: "guest" },
+    );
+
+    clearStoredAuthenticatedHomeFulfillmentPreferences("customer-a");
+
+    expect(
+      getStoredHomeFulfillmentPreference({
+        ...baseScope,
+        customerId: "customer-a",
+      }),
+    ).toBeNull();
+    expect(
+      getStoredHomeFulfillmentPreference({
+        ...baseScope,
+        customerId: "customer-b",
+      })?.mode,
+    ).toBe("delivery");
+    expect(
+      getStoredHomeFulfillmentPreference({
+        ...baseScope,
+        customerId: "guest",
+      })?.mode,
+    ).toBe("pickup");
   });
 
   it("clears the legacy mode key after migration", () => {

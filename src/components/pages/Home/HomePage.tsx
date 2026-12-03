@@ -50,10 +50,16 @@ import type { BranchScheduleTimings, BranchSettings } from "@/types/branches";
 import type { HomeBranch, HomeRestaurant } from "@/types/home";
 import {
   checkoutTypeToOrderType,
-  orderTypeToCheckoutType,
+  getStoredHomeFulfillmentPreference,
   setStoredCheckoutTypePreference,
+  setStoredHomeFulfillmentPreference,
   type CheckoutTypePreference,
 } from "@/lib/checkout-type-preference";
+import {
+  getStoredDeliveryLocation,
+  getStoredSelectedDeliveryAddressId,
+  isConfirmedGuestDeliveryLocation,
+} from "@/lib/delivery-location";
 
 const getRestaurantHeroImage = (restaurant?: HomeRestaurant | null) =>
   restaurant?.coverImage ||
@@ -232,14 +238,22 @@ const HomePage = () => {
     () => mergeHomeBranch(homeData?.branch, user?.branch),
     [homeData?.branch, user?.branch],
   );
-  const checkoutType =
-    orderTypeToCheckoutType(
-      user?.selectedOrderType ?? user?.branch?.selectedOrderType,
-    ) ?? "delivery";
   const normalizedBranch = useMemo(
     () => normalizeBranch(resolvedBranch),
     [resolvedBranch],
   );
+  const fulfillmentPreferenceScope = useMemo(
+    () => ({
+      host: typeof window === "undefined" ? null : window.location.hostname,
+      restaurantId,
+      branchId: normalizedBranch?.id ?? branchId,
+      customerId: isCustomerAccountUser(user) ? user?.id : "guest",
+    }),
+    [branchId, normalizedBranch?.id, restaurantId, user],
+  );
+  const checkoutType =
+    getStoredHomeFulfillmentPreference(fulfillmentPreferenceScope)?.mode ??
+    "pickup";
   const availableCheckoutTypes = useMemo(
     () => {
       const hasOrderTypeRules = Boolean(
@@ -263,15 +277,59 @@ const HomePage = () => {
   );
   const handleMobileCheckoutTypeChange = useCallback(
     (nextCheckoutType: CheckoutTypePreference) => {
+      if (nextCheckoutType === "delivery") {
+        if (isCustomerAccountUser(user) && user) {
+          const addressId = getStoredSelectedDeliveryAddressId(user.id, {
+            hostname: fulfillmentPreferenceScope.host,
+            restaurantId,
+            branchId: normalizedBranch?.id ?? branchId,
+          });
+          setStoredHomeFulfillmentPreference(
+            {
+              mode: "delivery",
+              ...(addressId ? { addressId } : {}),
+            },
+            fulfillmentPreferenceScope,
+          );
+        } else {
+          const deliveryLocation = getStoredDeliveryLocation();
+          if (
+            !deliveryLocation ||
+            !isConfirmedGuestDeliveryLocation(
+              deliveryLocation,
+              normalizedBranch,
+            )
+          ) {
+            return false;
+          }
+          setStoredHomeFulfillmentPreference(
+            { mode: "delivery", deliveryLocation },
+            fulfillmentPreferenceScope,
+          );
+        }
+      } else {
+        setStoredHomeFulfillmentPreference(
+          { mode: "pickup" },
+          fulfillmentPreferenceScope,
+        );
+      }
       setStoredCheckoutTypePreference(nextCheckoutType);
 
-      if (!normalizedBranch) return;
+      if (!normalizedBranch) return true;
 
       persistSelectedBranch(normalizedBranch, setUser, {
         orderType: checkoutTypeToOrderType(nextCheckoutType),
       });
+      return true;
     },
-    [normalizedBranch, setUser],
+    [
+      branchId,
+      fulfillmentPreferenceScope,
+      normalizedBranch,
+      restaurantId,
+      setUser,
+      user,
+    ],
   );
   const landingPopup = homeData?.landingPopup ?? null;
   const heroTitle =

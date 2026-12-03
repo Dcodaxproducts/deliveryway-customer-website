@@ -1,4 +1,5 @@
 import type { AuthSession, AuthUser } from "@/types/auth";
+import { clearStoredAuthenticatedHomeFulfillmentPreferences } from "@/lib/checkout-type-preference";
 import { getBrowserStorage, safeGetLocalStorageItem } from "@/lib/browser-storage";
 
 export const AUTH_STORAGE_KEY = "auth";
@@ -56,6 +57,14 @@ export const saveAuthSession = (authSession: AuthSession) => {
 };
 
 export const clearAuthSession = () => {
+  const session = readAuthSession();
+  const isGuest =
+    session?.user.isGuest === true ||
+    String(session?.user.role || "").toUpperCase() === "GUEST";
+
+  if (session?.user.id && !isGuest) {
+    clearStoredAuthenticatedHomeFulfillmentPreferences(session.user.id);
+  }
   getBrowserStorage()?.removeItem(AUTH_STORAGE_KEY);
 };
 

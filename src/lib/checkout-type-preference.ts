@@ -33,6 +33,13 @@ export type HomeFulfillmentPreference =
 const normalizeScopePart = (value?: string | null) =>
   value?.trim().toLowerCase() || null;
 
+const normalizeHost = (value?: string | null) => {
+  const host = normalizeScopePart(value)?.replace(/\.$/, "");
+  if (!host) return null;
+
+  return host.startsWith("www.") ? host.slice(4) : host;
+};
+
 const getCurrentHost = () =>
   typeof window === "undefined" ? null : window.location.hostname;
 
@@ -41,7 +48,7 @@ export const getHomeCheckoutTypePreferenceStorageKey = ({
   host,
 }: HomeCheckoutTypePreferenceScope): string | null => {
   const normalizedRestaurantId = normalizeScopePart(restaurantId);
-  const normalizedHost = normalizeScopePart(host ?? getCurrentHost());
+  const normalizedHost = normalizeHost(host ?? getCurrentHost());
 
   if (!normalizedRestaurantId || !normalizedHost) return null;
 
@@ -59,7 +66,7 @@ export const getHomeFulfillmentPreferenceStorageKey = ({
   host,
 }: HomeFulfillmentPreferenceScope): string | null => {
   const parts = [
-    normalizeScopePart(host ?? getCurrentHost()),
+    normalizeHost(host ?? getCurrentHost()),
     normalizeScopePart(restaurantId),
     normalizeScopePart(branchId),
     normalizeScopePart(customerId),
@@ -180,6 +187,29 @@ export const setStoredHomeFulfillmentPreference = (
   if (!storageKey) return;
 
   safeSetLocalStorageItem(storageKey, JSON.stringify(preference));
+};
+
+export const clearStoredAuthenticatedHomeFulfillmentPreferences = (
+  customerId?: string | null,
+) => {
+  const normalizedCustomerId = normalizeScopePart(customerId);
+  if (!normalizedCustomerId || typeof window === "undefined") return;
+
+  const suffix = `:${encodeURIComponent(normalizedCustomerId)}`;
+
+  try {
+    for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+      const key = window.localStorage.key(index);
+      if (
+        key?.startsWith(`${HOME_FULFILLMENT_PREFERENCE_PREFIX}:`) &&
+        key.endsWith(suffix)
+      ) {
+        window.localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // Storage can be unavailable in privacy-restricted browser contexts.
+  }
 };
 
 export const clearLegacyHomeCheckoutTypePreference = (
