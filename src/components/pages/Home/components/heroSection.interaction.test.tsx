@@ -21,6 +21,15 @@ const testState = vi.hoisted(() => ({
   },
   addresses: [] as Array<Record<string, unknown>>,
   addressDelayMs: 0,
+  addressResolution: {
+    status: "exact",
+    coordinates: { lat: 51.496563, lng: 7.0480415 },
+    label: "Katernberger Str. 7-9, 45327 Essen, Deutschland",
+    address: {
+      street: "Katernberger Straße", houseNumber: "7-9", postalCode: "45327",
+      city: "Essen", state: "Nordrhein-Westfalen", country: "Deutschland",
+    },
+  } as Record<string, unknown>,
 }));
 
 vi.mock("next-intl", () => ({
@@ -33,6 +42,10 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
+}));
+
+vi.mock("@/lib/delivery-address-confirmation", () => ({
+  resolveExactDeliveryAddress: vi.fn(async () => testState.addressResolution),
 }));
 
 vi.mock("@/hooks/useAuth", () => ({
@@ -76,15 +89,21 @@ vi.mock("@/components/ui/dialog", () => ({
 
 vi.mock("@/components/common/branch-selector/AddressLocationPicker", () => ({
   AddressLocationPicker: ({
+    coordinates,
     onSelectLocation,
   }: {
+    coordinates?: { lat: number; lng: number } | null;
     onSelectLocation: (
       coordinates: { lat: number; lng: number },
       label: string,
       details: Record<string, string>,
     ) => void;
   }) => (
-    <button
+    <div>
+      <span data-testid="picker-coordinate-identity">
+        {coordinates ? `${coordinates.lat},${coordinates.lng}` : "none"}
+      </span>
+      <button
       type="button"
       onClick={() =>
         onSelectLocation(
@@ -102,7 +121,8 @@ vi.mock("@/components/common/branch-selector/AddressLocationPicker", () => ({
       }
     >
       select-map-location
-    </button>
+      </button>
+    </div>
   ),
 }));
 
@@ -120,6 +140,7 @@ vi.mock("@/lib/branch-selector", () => ({
   shouldShowBranchLocationControls: () => true,
 }));
 
+import { resolveExactDeliveryAddress } from "@/lib/delivery-address-confirmation";
 import {
   setStoredHomeCheckoutTypePreference,
   setStoredHomeFulfillmentPreference,
@@ -149,7 +170,9 @@ const storedLocation = {
   },
 };
 
-const renderHero = (selectedBranch = branch) =>
+const renderHero = (
+  selectedBranch: React.ComponentProps<typeof HeroSection>["branch"] = branch,
+) =>
   render(
     <StrictMode>
       <HeroSection restaurantId={restaurantId} branch={selectedBranch} />
@@ -176,6 +199,15 @@ describe("homepage first delivery-address confirmation", () => {
     };
     testState.addresses = [];
     testState.addressDelayMs = 0;
+    testState.addressResolution = {
+      status: "exact",
+      coordinates: { lat: 51.496563, lng: 7.0480415 },
+      label: "Katernberger Str. 7-9, 45327 Essen, Deutschland",
+      address: { ...storedLocation.address },
+    };
+    vi.mocked(resolveExactDeliveryAddress).mockReset().mockImplementation(
+      async () => testState.addressResolution as never,
+    );
   });
 
   afterEach(() => {
@@ -235,6 +267,56 @@ describe("homepage first delivery-address confirmation", () => {
     await act(async () => undefined);
     expect(screen.queryByRole("dialog")).toBeNull();
     await expectActiveMode("deliveryPanelTitle");
+  });
+
+  it("does not persist coordinates or Delivery after a manual city edit cannot be resolved", async () => {
+    renderHero();
+
+    fireEvent.click(screen.getByRole("button", { name: "deliveryPanelTitle" }));
+    const dialog = await screen.findByRole("dialog");
+    localStorage.clear();
+    fireEvent.click(within(dialog).getByRole("button", { name: "select-map-location" }));
+    expect(within(dialog).getByTestId("picker-coordinate-identity").textContent).toContain("51.496563");
+    fireEvent.change(within(dialog).getByLabelText("city"), {
+      target: { value: "Gelsenkirchen" },
+    });
+    expect(within(dialog).getByTestId("picker-coordinate-identity").textContent).toBe("none");
+    vi.mocked(resolveExactDeliveryAddress).mockResolvedValueOnce({
+      status: "not-found",
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "confirmDeliveryAddress" }),
+    );
+
+    await waitFor(() =>
+      expect(localStorage.getItem("deliveryway:last-user-location")).toBeNull(),
+    );
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await expectActiveMode("pickupPanelTitle");
+  });
+
+  it("rejects an exact address outside the canonical branch delivery area without persistence", async () => {
+    renderHero({
+      ...branch,
+      address: { lat: 52.52, lng: 13.405 },
+      settings: {
+        allowedOrderTypes: ["DELIVERY", "TAKEAWAY"],
+        deliveryConfig: { mode: "RADIUS", radiusKm: 1 },
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "deliveryPanelTitle" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "select-map-location" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "confirmDeliveryAddress" }),
+    );
+
+    await waitFor(() =>
+      expect(localStorage.getItem("deliveryway:last-user-location")).toBeNull(),
+    );
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await expectActiveMode("pickupPanelTitle");
   });
 
   it("keeps pickup selected across a remount", async () => {

@@ -72,7 +72,7 @@ type GooglePlacesService = {
   ) => void;
 };
 
-type GoogleGeocoder = {
+export type GoogleGeocoder = {
   geocode: (
     request: {
       location?: GoogleLatLngLiteral;

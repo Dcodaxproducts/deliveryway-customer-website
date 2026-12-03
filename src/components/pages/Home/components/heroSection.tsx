@@ -60,6 +60,7 @@ import {
   setStoredSelectedDeliveryAddressId,
   type SelectedDeliveryAddressScope,
 } from "@/lib/delivery-location";
+import { resolveExactDeliveryAddress } from "@/lib/delivery-address-confirmation";
 import {
   resolveHttpsImageUrl,
 } from "@/lib/image-fallback";
@@ -83,7 +84,7 @@ type HeroSectionProps = {
 type BranchSearchMode = "delivery" | "pickup";
 
 type DeliveryLocationDraft = {
-  coordinates: GoogleLatLngLiteral;
+  coordinates: GoogleLatLngLiteral | null;
   label: string;
   address: GoogleAddressDetails;
 };
@@ -119,6 +120,8 @@ export const HeroSection = ({
     useState(false);
   const [deliveryLocationDraft, setDeliveryLocationDraft] =
     useState<DeliveryLocationDraft | null>(null);
+  const [isConfirmingDeliveryLocation, setIsConfirmingDeliveryLocation] =
+    useState(false);
   const deliveryAddressStatusRef = useRef<
     "idle" | "checking" | "confirmed" | "required"
   >("idle");
@@ -586,27 +589,27 @@ export const HeroSection = ({
     label?: string,
     details?: GoogleAddressDetails,
   ) => {
-    if (
-      (mode === "delivery" || deliveryLocationDialogOpen) &&
-      (!details?.street?.trim() ||
+    if (mode === "delivery" || deliveryLocationDialogOpen) {
+      if (
+        !details?.street?.trim() ||
         !details.houseNumber?.trim() ||
-        !details.city?.trim())
-    ) {
-      toast.error(t("completeDeliveryAddress"));
+        !details.postalCode?.trim() ||
+        !details.city?.trim()
+      ) {
+        toast.error(t("completeDeliveryAddress"));
+        return;
+      }
+
+      setDeliveryLocationDraft({
+        coordinates: nextCoordinates,
+        label: label || t("selectedAddress"),
+        address: details,
+      });
+      setDeliveryLocationDialogOpen(true);
       return;
     }
 
     acceptCoordinates(nextCoordinates, label || t("selectedAddress"), details);
-    if (deliveryLocationDialogOpen) {
-      setDeliveryLocationDialogOpen(false);
-      applyModeChange("delivery", {
-        deliveryLocation: {
-          ...nextCoordinates,
-          label: label || t("selectedAddress"),
-          address: details,
-        },
-      });
-    }
     setShowResults(true);
   };
 
@@ -637,38 +640,63 @@ export const HeroSection = ({
       current
         ? {
             ...current,
+            coordinates: null,
+            label: "",
             address: { ...current.address, [field]: value },
           }
         : current,
     );
   };
 
-  const confirmDeliveryLocation = () => {
+  const confirmDeliveryLocation = async () => {
     if (
       !deliveryLocationDraft ||
       !deliveryLocationDraft.address.street?.trim() ||
       !deliveryLocationDraft.address.houseNumber?.trim() ||
+      !deliveryLocationDraft.address.postalCode?.trim() ||
       !deliveryLocationDraft.address.city?.trim()
     ) {
       toast.error(t("completeDeliveryAddress"));
       return;
     }
 
-    setDeliveryAddressStatus("confirmed");
-    acceptCoordinates(
-      deliveryLocationDraft.coordinates,
-      deliveryLocationDraft.label,
-      deliveryLocationDraft.address,
-    );
-    const confirmedLocation = {
-      ...deliveryLocationDraft.coordinates,
-      label: deliveryLocationDraft.label,
-      address: deliveryLocationDraft.address,
-    };
-    setDeliveryLocationDialogOpen(false);
-    setDeliveryLocationDraft(null);
-    applyModeChange("delivery", { deliveryLocation: confirmedLocation });
-    setShowResults(true);
+    setIsConfirmingDeliveryLocation(true);
+    try {
+      const resolution = await resolveExactDeliveryAddress(
+        deliveryLocationDraft.address,
+      );
+      if (resolution.status !== "exact") {
+        toast.error(
+          resolution.status === "unavailable"
+            ? t("addressCheckFailed")
+            : t("addressNotRecognized"),
+        );
+        return;
+      }
+
+      const confirmedLocation = {
+        ...resolution.coordinates,
+        label: resolution.label,
+        address: resolution.address,
+      };
+      if (!isConfirmedGuestDeliveryLocation(confirmedLocation, selectedBranch)) {
+        toast.error(t("outsideDeliveryArea"));
+        return;
+      }
+
+      setDeliveryAddressStatus("confirmed");
+      acceptCoordinates(
+        resolution.coordinates,
+        resolution.label,
+        resolution.address,
+      );
+      setDeliveryLocationDialogOpen(false);
+      setDeliveryLocationDraft(null);
+      applyModeChange("delivery", { deliveryLocation: confirmedLocation });
+      setShowResults(true);
+    } finally {
+      setIsConfirmingDeliveryLocation(false);
+    }
   };
 
   const handleSelectBranch = (branch: NearbyBranch) => {
@@ -854,7 +882,11 @@ export const HeroSection = ({
                 </DialogDescription>
               </DialogHeader>
               <AddressLocationPicker
-                coordinates={deliveryLocationDraft?.coordinates ?? coordinates}
+                coordinates={
+                  deliveryLocationDraft
+                    ? deliveryLocationDraft.coordinates
+                    : coordinates
+                }
                 locationLabel={deliveryLocationDraft?.label ?? locationLabel}
                 onSelectLocation={handleSelectDeliveryLocation}
                 onUseCurrentLocation={requestLocation}
@@ -916,9 +948,12 @@ export const HeroSection = ({
                   <button
                     type="button"
                     onClick={confirmDeliveryLocation}
-                    className="h-11 rounded-xl bg-primary px-5 font-semibold text-white sm:col-span-2"
+                    disabled={isConfirmingDeliveryLocation}
+                    className="h-11 rounded-xl bg-primary px-5 font-semibold text-white disabled:opacity-60 sm:col-span-2"
                   >
-                    {t("confirmDeliveryAddress")}
+                    {isConfirmingDeliveryLocation
+                      ? t("checkingDeliveryAddress")
+                      : t("confirmDeliveryAddress")}
                   </button>
                 </div>
               ) : null}

@@ -31,13 +31,14 @@ import type { CustomerDeal } from "@/types/customer-deals";
 import type { CheckoutType, MenuItem } from "@/components/pages/Items/types";
 import type { CheckoutTypePreference } from "@/lib/checkout-type-preference";
 import type { StoredDeliveryLocation } from "@/lib/delivery-location";
+import { resolveExactDeliveryAddress } from "@/lib/delivery-address-confirmation";
 import type {
   GoogleAddressDetails,
   GoogleLatLngLiteral,
 } from "@/types/google-maps";
 
 type MobileDeliveryLocationDraft = {
-  coordinates: GoogleLatLngLiteral;
+  coordinates: GoogleLatLngLiteral | null;
   label: string;
   address: GoogleAddressDetails;
 };
@@ -109,6 +110,8 @@ export function MobileHomeExperience({
     useState(false);
   const [deliveryLocationDraft, setDeliveryLocationDraft] =
     useState<MobileDeliveryLocationDraft | null>(null);
+  const [isConfirmingDeliveryLocation, setIsConfirmingDeliveryLocation] =
+    useState(false);
 
   useEffect(() => {
     setSelectedCheckoutType(checkoutType);
@@ -154,31 +157,57 @@ export function MobileHomeExperience({
   ) => {
     setDeliveryLocationDraft((current) =>
       current
-        ? { ...current, address: { ...current.address, [field]: value } }
+        ? {
+            ...current,
+            coordinates: null,
+            label: "",
+            address: { ...current.address, [field]: value },
+          }
         : current,
     );
   };
-  const confirmDeliveryLocation = () => {
+  const confirmDeliveryLocation = async () => {
     if (
       !deliveryLocationDraft ||
       !deliveryLocationDraft.address.street?.trim() ||
       !deliveryLocationDraft.address.houseNumber?.trim() ||
+      !deliveryLocationDraft.address.postalCode?.trim() ||
       !deliveryLocationDraft.address.city?.trim()
     ) {
       toast.error(heroT("completeDeliveryAddress"));
       return;
     }
 
-    const confirmedLocation: StoredDeliveryLocation = {
-      ...deliveryLocationDraft.coordinates,
-      label: deliveryLocationDraft.label,
-      address: deliveryLocationDraft.address,
-    };
-    if (onCheckoutTypeChange?.("delivery", confirmedLocation) === false) return;
+    setIsConfirmingDeliveryLocation(true);
+    try {
+      const resolution = await resolveExactDeliveryAddress(
+        deliveryLocationDraft.address,
+      );
+      if (resolution.status !== "exact") {
+        toast.error(
+          resolution.status === "unavailable"
+            ? heroT("addressCheckFailed")
+            : heroT("addressNotRecognized"),
+        );
+        return;
+      }
 
-    setSelectedCheckoutType("delivery");
-    setDeliveryLocationDialogOpen(false);
-    setDeliveryLocationDraft(null);
+      const confirmedLocation: StoredDeliveryLocation = {
+        ...resolution.coordinates,
+        label: resolution.label,
+        address: resolution.address,
+      };
+      if (onCheckoutTypeChange?.("delivery", confirmedLocation) === false) {
+        toast.error(heroT("outsideDeliveryArea"));
+        return;
+      }
+
+      setSelectedCheckoutType("delivery");
+      setDeliveryLocationDialogOpen(false);
+      setDeliveryLocationDraft(null);
+    } finally {
+      setIsConfirmingDeliveryLocation(false);
+    }
   };
   return (
     <div className="min-h-screen bg-[#f7f3ef] pb-8 md:hidden">
@@ -323,9 +352,12 @@ export function MobileHomeExperience({
               <button
                 type="button"
                 onClick={confirmDeliveryLocation}
-                className="h-11 rounded-xl bg-primary px-5 font-semibold text-white sm:col-span-2"
+                disabled={isConfirmingDeliveryLocation}
+                className="h-11 rounded-xl bg-primary px-5 font-semibold text-white disabled:opacity-60 sm:col-span-2"
               >
-                {heroT("confirmDeliveryAddress")}
+                {isConfirmingDeliveryLocation
+                  ? heroT("checkingDeliveryAddress")
+                  : heroT("confirmDeliveryAddress")}
               </button>
             </div>
           ) : null}

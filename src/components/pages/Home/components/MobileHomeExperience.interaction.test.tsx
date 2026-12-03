@@ -7,6 +7,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
 }));
+vi.mock("@/lib/delivery-address-confirmation", () => ({
+  resolveExactDeliveryAddress: vi.fn(async () => ({
+    status: "exact",
+    coordinates: { lat: 51.496563, lng: 7.0480415 },
+    label: "Katernberger Str. 7-9, 45327 Essen, Deutschland",
+    address: {
+      street: "Katernberger Straße", houseNumber: "7-9", postalCode: "45327", city: "Essen",
+    },
+  })),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
@@ -92,7 +103,7 @@ const renderMobileHome = (onCheckoutTypeChange: CheckoutTypeChange) =>
 afterEach(() => cleanup());
 
 describe("MobileHomeExperience fulfillment selection", () => {
-  it("captures a guest address before selecting and persisting delivery", () => {
+  it("captures a guest address before selecting and persisting delivery", async () => {
     const onCheckoutTypeChange = vi.fn(
       (
         _mode: CheckoutTypePreference,
@@ -116,7 +127,8 @@ describe("MobileHomeExperience fulfillment selection", () => {
       within(dialog).getByRole("button", { name: "confirmDeliveryAddress" }),
     );
 
-    expect(onCheckoutTypeChange).toHaveBeenLastCalledWith(
+    await vi.waitFor(() =>
+      expect(onCheckoutTypeChange).toHaveBeenLastCalledWith(
       "delivery",
       expect.objectContaining({
         lat: 51.496563,
@@ -127,7 +139,7 @@ describe("MobileHomeExperience fulfillment selection", () => {
           city: "Essen",
         }),
       }),
-    );
+    ));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(
       screen

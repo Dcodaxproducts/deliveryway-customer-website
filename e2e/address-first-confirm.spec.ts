@@ -150,6 +150,50 @@ test.beforeEach(async ({ page, request }) => {
           }),
       },
     });
+    window.google = {
+      maps: {
+        Map: class {
+          setCenter() {}
+          setZoom() {}
+        },
+        Marker: class {
+          setPosition() {}
+          getPosition() {
+            return { lat: () => 51.496563, lng: () => 7.0480415 };
+          }
+        },
+        Geocoder: class {
+          geocode(
+            _request: unknown,
+            callback: (results: Array<Record<string, unknown>>, status: string) => void,
+          ) {
+            callback([
+              {
+                formatted_address: "Katernberger Str. 7-9, 45327 Essen, Deutschland",
+                address_components: [
+                  { long_name: "Katernberger Straße", short_name: "Katernberger Str.", types: ["route"] },
+                  { long_name: "7-9", short_name: "7-9", types: ["street_number"] },
+                  { long_name: "45327", short_name: "45327", types: ["postal_code"] },
+                  { long_name: "Essen", short_name: "Essen", types: ["locality"] },
+                  { long_name: "Nordrhein-Westfalen", short_name: "NRW", types: ["administrative_area_level_1"] },
+                  { long_name: "Deutschland", short_name: "DE", types: ["country"] },
+                ],
+                geometry: {
+                  location: { lat: () => 51.496563, lng: () => 7.0480415 },
+                },
+              },
+            ], "OK");
+          }
+        },
+        event: { addListener() {}, clearInstanceListeners() {} },
+        places: {
+          AutocompleteService: class {},
+          PlacesService: class {},
+          PlacesServiceStatus: { OK: "OK", ZERO_RESULTS: "ZERO_RESULTS" },
+        },
+        GeocoderStatus: { OK: "OK", ZERO_RESULTS: "ZERO_RESULTS" },
+      },
+    } as unknown as typeof window.google;
     window.__delayNextDeliveryLocationWrite = false;
     const nativeSetItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function (
