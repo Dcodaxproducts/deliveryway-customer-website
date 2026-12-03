@@ -6,6 +6,7 @@ import { Bell, MapPin, Search, ShoppingBag, Truck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { BrandLogo } from "@/components/common/BrandLogo";
 import { getDealImage } from "@/components/pages/Home/utils/customer-deal-cart";
@@ -13,7 +14,15 @@ import { isDealActive } from "@/components/pages/Home/utils/customer-deals-forma
 import { PromotionalItemsSection } from "@/components/pages/Home/components/PromotionalItemsSection";
 import { CustomerDealsSection } from "@/components/pages/Home/components/CustomerDealsSection";
 import { MobileStorefrontRail } from "@/components/pages/Home/components/MobileStorefrontRail";
+import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
 import { resolveHttpsImageUrl } from "@/lib/image-fallback";
 import type { Branding } from "@/types/branding";
@@ -21,6 +30,17 @@ import type { HomeCategory } from "@/types/home";
 import type { CustomerDeal } from "@/types/customer-deals";
 import type { CheckoutType, MenuItem } from "@/components/pages/Items/types";
 import type { CheckoutTypePreference } from "@/lib/checkout-type-preference";
+import type { StoredDeliveryLocation } from "@/lib/delivery-location";
+import type {
+  GoogleAddressDetails,
+  GoogleLatLngLiteral,
+} from "@/types/google-maps";
+
+type MobileDeliveryLocationDraft = {
+  coordinates: GoogleLatLngLiteral;
+  label: string;
+  address: GoogleAddressDetails;
+};
 
 type MobileHomeExperienceProps = {
   restaurantName: string;
@@ -45,6 +65,7 @@ type MobileHomeExperienceProps = {
   availableCheckoutTypes?: CheckoutTypePreference[];
   onCheckoutTypeChange?: (
     checkoutType: CheckoutTypePreference,
+    deliveryLocation?: StoredDeliveryLocation,
   ) => boolean | void;
 };
 
@@ -84,6 +105,10 @@ export function MobileHomeExperience({
   const heroT = useTranslations("home.hero");
   const [selectedCheckoutType, setSelectedCheckoutType] =
     useState<CheckoutTypePreference>(checkoutType);
+  const [deliveryLocationDialogOpen, setDeliveryLocationDialogOpen] =
+    useState(false);
+  const [deliveryLocationDraft, setDeliveryLocationDraft] =
+    useState<MobileDeliveryLocationDraft | null>(null);
 
   useEffect(() => {
     setSelectedCheckoutType(checkoutType);
@@ -97,6 +122,64 @@ export function MobileHomeExperience({
   );
   const branchLabel = branch?.name || restaurantName;
   const visibleCategories = categories.slice(0, 10);
+  const handleCheckoutTypeSelect = (option: CheckoutTypePreference) => {
+    if (onCheckoutTypeChange?.(option) === false) {
+      if (option === "delivery") setDeliveryLocationDialogOpen(true);
+      return;
+    }
+
+    setSelectedCheckoutType(option);
+  };
+  const handleSelectDeliveryLocation = (
+    coordinates: GoogleLatLngLiteral,
+    label?: string,
+    details?: GoogleAddressDetails,
+  ) => {
+    setDeliveryLocationDraft({
+      coordinates,
+      label: label || heroT("selectedAddress"),
+      address: {
+        street: details?.street || "",
+        houseNumber: details?.houseNumber || "",
+        postalCode: details?.postalCode || "",
+        city: details?.city || "",
+        state: details?.state || "",
+        country: details?.country || "",
+      },
+    });
+  };
+  const updateDeliveryLocationDraft = (
+    field: keyof GoogleAddressDetails,
+    value: string,
+  ) => {
+    setDeliveryLocationDraft((current) =>
+      current
+        ? { ...current, address: { ...current.address, [field]: value } }
+        : current,
+    );
+  };
+  const confirmDeliveryLocation = () => {
+    if (
+      !deliveryLocationDraft ||
+      !deliveryLocationDraft.address.street?.trim() ||
+      !deliveryLocationDraft.address.houseNumber?.trim() ||
+      !deliveryLocationDraft.address.city?.trim()
+    ) {
+      toast.error(heroT("completeDeliveryAddress"));
+      return;
+    }
+
+    const confirmedLocation: StoredDeliveryLocation = {
+      ...deliveryLocationDraft.coordinates,
+      label: deliveryLocationDraft.label,
+      address: deliveryLocationDraft.address,
+    };
+    if (onCheckoutTypeChange?.("delivery", confirmedLocation) === false) return;
+
+    setSelectedCheckoutType("delivery");
+    setDeliveryLocationDialogOpen(false);
+    setDeliveryLocationDraft(null);
+  };
   return (
     <div className="min-h-screen bg-[#f7f3ef] pb-8 md:hidden">
       <section className="relative overflow-hidden rounded-b-[34px] bg-primary px-5 pb-8 pt-5 text-white shadow-[0_18px_45px_rgba(206,24,27,0.24)]">
@@ -176,11 +259,7 @@ export function MobileHomeExperience({
                   key={option}
                   type="button"
                   aria-pressed={isSelected}
-                  onClick={() => {
-                    if (onCheckoutTypeChange?.(option) !== false) {
-                      setSelectedCheckoutType(option);
-                    }
-                  }}
+                  onClick={() => handleCheckoutTypeSelect(option)}
                   className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none ${
                     isSelected
                       ? "bg-white text-primary shadow-sm"
@@ -197,6 +276,61 @@ export function MobileHomeExperience({
           </div>
         ) : null}
       </section>
+
+      <Dialog
+        open={deliveryLocationDialogOpen}
+        onOpenChange={setDeliveryLocationDialogOpen}
+      >
+        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{heroT("selectDeliveryLocationFirst")}</DialogTitle>
+            <DialogDescription>
+              {heroT("selectDeliveryMapFirst")}
+            </DialogDescription>
+          </DialogHeader>
+          <AddressLocationPicker
+            coordinates={deliveryLocationDraft?.coordinates ?? null}
+            locationLabel={deliveryLocationDraft?.label}
+            onSelectLocation={handleSelectDeliveryLocation}
+            mapOpen
+            showCurrentLocationAction={false}
+            showMapToggle={false}
+          />
+          {deliveryLocationDraft ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {(
+                [
+                  ["street", "street"],
+                  ["houseNumber", "houseNumber"],
+                  ["postalCode", "postalCode"],
+                  ["city", "city"],
+                ] as const
+              ).map(([field, label]) => (
+                <label
+                  key={field}
+                  className="space-y-1 text-sm font-medium text-gray-700"
+                >
+                  <span>{heroT(label)}</span>
+                  <input
+                    value={deliveryLocationDraft.address[field] ?? ""}
+                    onChange={(event) =>
+                      updateDeliveryLocationDraft(field, event.target.value)
+                    }
+                    className="h-11 w-full rounded-xl border border-gray-200 px-3 outline-none focus:border-primary"
+                  />
+                </label>
+              ))}
+              <button
+                type="button"
+                onClick={confirmDeliveryLocation}
+                className="h-11 rounded-xl bg-primary px-5 font-semibold text-white sm:col-span-2"
+              >
+                {heroT("confirmDeliveryAddress")}
+              </button>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       {categoriesLoading ? (
         <section className="px-4 pt-4" aria-hidden="true">

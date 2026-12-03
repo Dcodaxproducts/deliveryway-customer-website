@@ -59,6 +59,8 @@ import {
   getStoredDeliveryLocation,
   getStoredSelectedDeliveryAddressId,
   isConfirmedGuestDeliveryLocation,
+  setStoredDeliveryLocation,
+  type StoredDeliveryLocation,
 } from "@/lib/delivery-location";
 
 const getRestaurantHeroImage = (restaurant?: HomeRestaurant | null) =>
@@ -276,7 +278,10 @@ const HomePage = () => {
     [normalizedBranch],
   );
   const handleMobileCheckoutTypeChange = useCallback(
-    (nextCheckoutType: CheckoutTypePreference) => {
+    (
+      nextCheckoutType: CheckoutTypePreference,
+      confirmedDeliveryLocation?: StoredDeliveryLocation,
+    ) => {
       if (nextCheckoutType === "delivery") {
         if (isCustomerAccountUser(user) && user) {
           const addressId = getStoredSelectedDeliveryAddressId(user.id, {
@@ -292,7 +297,8 @@ const HomePage = () => {
             fulfillmentPreferenceScope,
           );
         } else {
-          const deliveryLocation = getStoredDeliveryLocation();
+          const deliveryLocation =
+            confirmedDeliveryLocation ?? getStoredDeliveryLocation();
           if (
             !deliveryLocation ||
             !isConfirmedGuestDeliveryLocation(
@@ -302,6 +308,7 @@ const HomePage = () => {
           ) {
             return false;
           }
+          setStoredDeliveryLocation(deliveryLocation);
           setStoredHomeFulfillmentPreference(
             { mode: "delivery", deliveryLocation },
             fulfillmentPreferenceScope,
