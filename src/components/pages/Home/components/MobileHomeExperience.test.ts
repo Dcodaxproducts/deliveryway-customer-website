@@ -60,12 +60,14 @@ describe("mobile storefront layout contract", () => {
     expect(homeSource).not.toContain("storefront-category-chip");
   });
 
-  it("uses the canonical snap rail for mobile categories, promotions, deals, and cuisines", () => {
+  it("uses the canonical snap rail for mobile categories, promotions, and cuisines", () => {
     expect(mobileRailSource).toContain("data-storefront-rail={variant}");
     expect(homeSource).toContain("<MobileStorefrontRail");
     expect(promotionSource).toContain("<MobileStorefrontRail");
-    expect(customerDealsSource).toContain("<MobileStorefrontRail");
     expect(cuisineSource).toContain("<MobileStorefrontRail");
+    expect(customerDealsSource).toContain(
+      'data-testid="available-deals-grid"',
+    );
     expect(cssSource).toContain("scroll-snap-type: inline mandatory");
     expect(cssSource).toContain("scrollbar-width: thin");
     expect(cssSource).toContain(".storefront-rail::-webkit-scrollbar-thumb");
@@ -89,12 +91,16 @@ describe("mobile storefront layout contract", () => {
       "mb-6 flex items-end justify-between gap-4",
     );
     expect(promotionSource).toContain("<StorefrontSection");
-    expect(customerDealsSource).toContain("<StorefrontSection");
+    expect(customerDealsSource).toContain(
+      'data-testid="available-deals-grid"',
+    );
     expect(cuisineSource).toContain("<StorefrontSection");
     expect(promotionSource).not.toContain("-mx-4 px-4");
     expect(customerDealsSource).not.toContain("-mx-4 px-4");
-    expect(customerDealsSource).not.toContain("rounded-[36px]");
-    expect(customerDealsSource).not.toContain("bg-[linear-gradient(108deg");
+    expect(customerDealsSource).toContain(
+      "grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3",
+    );
+    expect(customerDealsSource).not.toContain("visibleDeals.slice");
     expect(promotionSource).toContain(
       "mx-auto max-w-[1400px] px-4 pb-[34px] pt-[42px]",
     );
