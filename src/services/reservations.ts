@@ -89,6 +89,46 @@ export const selectDefaultReservationBranch = (
     ? branches[0]
     : null);
 
+export const reservationWallTimeToIso = (
+  dateValue: string,
+  timeValue: string,
+  timezone?: string | null,
+) => {
+  if (!timezone) {
+    return new Date(dateValue + "T" + timeValue + ":00").toISOString();
+  }
+
+  const [year, month, day] = dateValue.split("-").map(Number);
+  const [hour, minute] = timeValue.split(":").map(Number);
+  const target = Date.UTC(year, month - 1, day, hour, minute);
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  let instant = target;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const parts = formatter.formatToParts(new Date(instant));
+    const read = (type: Intl.DateTimeFormatPartTypes) =>
+      Number(parts.find((part) => part.type === type)?.value);
+    const represented = Date.UTC(
+      read("year"),
+      read("month") - 1,
+      read("day"),
+      read("hour"),
+      read("minute"),
+    );
+    instant += target - represented;
+  }
+
+  return new Date(instant).toISOString();
+};
+
 export const normalizeReservationResponse = (
   response: ApiResult,
 ): Reservation | null => {
@@ -151,9 +191,9 @@ export const fetchReservationBranch = async ({
   const nestedData = getRecord(dataRecord?.data);
   const branch = token
     ? normalizeBranch(nestedData || dataRecord)
-    : normalizeReservationBranches(response).find(
+    : (normalizeReservationBranches(response).find(
         (item) => String(item.id) === branchId,
-      ) ?? null;
+      ) ?? null);
 
   return {
     response,

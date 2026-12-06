@@ -40,6 +40,7 @@ import {
   getReservationStatusLabelKey,
   normalizeReservationBranches,
   normalizeReservationResponse,
+  reservationWallTimeToIso,
   selectDefaultReservationBranch,
   type Reservation,
   type ReservationPayload,
@@ -977,9 +978,15 @@ export function ReserveTablePage() {
         return toast.error(t("selectedTimeUnavailable"));
       }
 
-      const reservationDate = new Date(
-        `${values.date}T${values.time}:00`,
-      ).toISOString();
+      const reservationDate = reservationWallTimeToIso(
+        values.date,
+        values.time,
+        typeof selectedBranch.settings?.timezone === "string"
+          ? selectedBranch.settings.timezone
+          : typeof selectedBranch.scheduleTimings?.timezone === "string"
+            ? selectedBranch.scheduleTimings.timezone
+            : null,
+      );
 
       const semanticPayload = {
         restaurantId,

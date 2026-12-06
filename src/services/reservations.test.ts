@@ -5,6 +5,7 @@ import {
   getReservationStatusLabelKey,
   normalizeReservationBranches,
   normalizeReservationResponse,
+  reservationWallTimeToIso,
   fetchReservationBranch,
   fetchReservationBranches,
   selectDefaultReservationBranch,
@@ -42,6 +43,12 @@ describe("reservation service helpers", () => {
     expect(reservation?.status).toBe("REQUESTED");
     expect(getReservationStatusLabelKey(reservation?.status)).toBe("requested");
     expect(getReservationStatusLabel(reservation?.status)).toBe("Requested");
+  });
+
+  it("converts branch wall time with the authoritative timezone", () => {
+    expect(
+      reservationWallTimeToIso("2030-03-31", "03:00", "Europe/Berlin"),
+    ).toBe("2030-03-31T01:00:00.000Z");
   });
 
   it("selects the active main branch for a new reservation", () => {
