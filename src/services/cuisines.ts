@@ -40,12 +40,40 @@ export type FetchCuisineItemsParams = FetchCuisinesParams & {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const getCuisineDetailPayload = (value: unknown) => {
+  if (!isRecord(value)) return {};
+
+  const firstData = isRecord(value.data) ? value.data : value;
+  return isRecord(firstData.data) ? firstData.data : firstData;
+};
+
 const getString = (value: unknown) =>
   typeof value === "string" && value.trim() ? value.trim() : null;
 
 const getNumber = (value: unknown) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+};
+
+const assertCuisineResponse = (value: unknown) => {
+  if (!isRecord(value)) return;
+
+  const status = Number(value.status);
+  const failed =
+    value.success === false ||
+    Boolean(value.error) ||
+    (Number.isFinite(status) && status >= 400);
+
+  if (!failed) return;
+
+  const error = isRecord(value.error) ? value.error : null;
+  const message =
+    getString(error?.message) ??
+    getString(value.message) ??
+    getString(value.error) ??
+    "Failed to load cuisine items";
+
+  throw new Error(message);
 };
 
 const appendCuisineParams = (
@@ -131,10 +159,15 @@ export const fetchCustomerCuisineItems = async ({
   const response = await getRequest(
     `/customer-app/cuisines/${encodeURIComponent(cuisineId)}/items?${queryParams.toString()}`,
   );
+  assertCuisineResponse(response);
+  const detail = getCuisineDetailPayload(response);
 
   return {
     response,
-    items: normalizeApiArray<MenuItem>(response),
+    cuisine: normalizeCuisine(detail.cuisine),
+    items: Array.isArray(detail.items)
+      ? (detail.items as MenuItem[])
+      : normalizeApiArray<MenuItem>(response),
     meta: normalizeApiMeta(response),
   };
 };

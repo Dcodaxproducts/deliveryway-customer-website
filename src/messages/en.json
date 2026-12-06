@@ -444,6 +444,15 @@
       "activeMenuItems": "Menu Items",
       "fiveStarReviews": "Five-Star Reviews"
     },
+    "loyalty": {
+      "eyebrow": "Loyalty program enabled",
+      "title": "Your loyalty rewards are ready",
+      "description": "Earn points with eligible orders and use available points during checkout.",
+      "availablePoints": "Available points",
+      "earnedPoints": "Points earned",
+      "viewProgram": "View loyalty program",
+      "useAtCheckout": "Use points at checkout"
+    },
     "blog": {
       "decorativeAlt": "Decorative background",
       "title": "Latest news & Blog",
@@ -1038,6 +1047,17 @@
     "addMoreItems": "Add More Items",
     "clearCart": "Clear Cart",
     "backendError": "Backend Error",
+    "errors": {
+      "outsideDeliveryArea": "This address is outside the restaurant’s delivery area.",
+      "incompleteDeliveryAddress": "Enter a complete delivery address, including its map location or postal code.",
+      "deliveryConfigurationUnavailable": "Delivery pricing is not configured for this address. Please contact the restaurant.",
+      "deliveryTimeUnavailable": "Delivery is not available at the selected time. Please choose another time.",
+      "pickupTimeUnavailable": "Pickup is not available at the selected time. Please choose another time.",
+      "branchTemporarilyClosed": "This branch is temporarily closed.",
+      "branchHolidayClosed": "This branch is closed for the selected holiday date.",
+      "minimumOrderAmountNotMet": "The minimum order amount has not been reached.",
+      "branchUnavailable": "The selected branch is unavailable."
+    },
     "loadingCart": "Loading cart",
     "yourCartIsEmpty": "Your cart is empty",
     "emptyCartDescription": "Add items from the menu to start building the order.",
@@ -2161,7 +2181,8 @@
       "branchDescription": "Business address and branch administration contact for the active location.",
       "legalName": "Legal / business name",
       "tradeName": "Trading name",
-      "ownerName": "Owner / representative",
+      "ownerName": "Owner",
+      "representativeName": "Authorized representative",
       "taxNumber": "Tax / VAT number",
       "registrationNumber": "Registration number",
       "restaurantAdminEmail": "Restaurant admin email",
@@ -2235,6 +2256,9 @@
     "itemsEyebrow": "Cuisine items",
     "itemsTitle": "Dishes in this cuisine",
     "emptyItems": "No items found for this cuisine yet.",
+    "loadingItems": "Loading cuisine items...",
+    "itemsLoadError": "Cuisine items could not be loaded.",
+    "retry": "Try again",
     "itemCount": "{count} items",
     "exploreItems": "Explore items",
     "viewCuisine": "View cuisine",
