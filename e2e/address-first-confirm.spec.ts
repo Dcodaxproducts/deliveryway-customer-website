@@ -1,6 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const DELIVERY_LOCATION_KEY = "deliveryway:last-user-location";
+const RESTAURANT_ID = "cmrt14mh8000907pdvayjjgst";
+const BRANCH_ID = "cmrt14mhg000a07pdu8kkphk6";
+const MODE_KEY =
+  "deliveryway.home.checkoutType.v1:american-corner.de:cmrt14mh8000907pdvayjjgst";
+let productionHomeJson = "";
 const address = {
   street: "Katernberger Straße",
   houseNumber: "7-9",
@@ -46,6 +51,7 @@ test.beforeEach(async ({ page, request }) => {
   expect(homeResponse.ok()).toBe(true);
   const domainBody = await domainResponse.body();
   const homeBody = await homeResponse.body();
+  productionHomeJson = homeBody.toString("utf8");
 
   await page.route("https://api.delivery-way.de/**", async (route) => {
     const url = new URL(route.request().url());
@@ -80,26 +86,29 @@ test.beforeEach(async ({ page, request }) => {
       }),
     });
   });
-  await page.addInitScript((storageKey) => {
-    localStorage.clear();
-    sessionStorage.clear();
-    localStorage.setItem(
-      "deliveryway-public-branch",
-      JSON.stringify({
-        restaurantId: "cmrt14mh8000907pdvayjjgst",
-        branch: {
-          id: "cmrt14mhg000a07pdu8kkphk6",
-          name: "American Corner",
-          restaurantId: "cmrt14mh8000907pdvayjjgst",
-          isActive: true,
-          isMain: true,
-          isOnlyBranch: true,
-          settings: {
-            allowedOrderTypes: ["DELIVERY", "TAKEAWAY"],
+  await page.addInitScript(({ storageKey, restaurantId, branchId }) => {
+    if (!localStorage.getItem("deliveryway-e2e-initialized")) {
+      localStorage.clear();
+      sessionStorage.clear();
+      localStorage.setItem("deliveryway-e2e-initialized", "true");
+      localStorage.setItem(
+        "deliveryway-public-branch",
+        JSON.stringify({
+          restaurantId,
+          branch: {
+            id: branchId,
+            name: "American Corner",
+            restaurantId,
+            isActive: true,
+            isMain: true,
+            isOnlyBranch: true,
+            settings: {
+              allowedOrderTypes: ["DELIVERY", "TAKEAWAY"],
+            },
           },
-        },
-      }),
-    );
+        }),
+      );
+    }
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
       value: {
@@ -134,8 +143,37 @@ test.beforeEach(async ({ page, request }) => {
       }
       nativeSetItem.call(this, key, value);
     };
-  }, DELIVERY_LOCATION_KEY);
+  }, {
+    storageKey: DELIVERY_LOCATION_KEY,
+    restaurantId: RESTAURANT_ID,
+    branchId: BRANCH_ID,
+  });
 });
+
+const expectActiveMode = async (page: Page, name: RegExp) => {
+  await expect(page.getByRole("button", { name })).toHaveClass(/bg-primary/);
+};
+
+const storedAddress = {
+  lat: 51.496563,
+  lng: 7.0480415,
+  label: "Katernberger Str. 7-9, 45327 Essen, Deutschland",
+  address,
+};
+
+const disableDelivery = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(disableDelivery);
+  if (!value || typeof value !== "object") return value;
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [
+      key,
+      key === "allowedOrderTypes" && Array.isArray(entry)
+        ? entry.filter((orderType) => orderType !== "DELIVERY")
+        : disableDelivery(entry),
+    ]),
+  );
+};
 
 test("one real confirmation click persists the complete address and stays closed", async ({ page }) => {
   await page.goto("/");
@@ -171,10 +209,126 @@ test("one real confirmation click persists the complete address and stays closed
     lng: 7.0480415,
     address,
   });
+  const persistedModeEntries = await page.evaluate(() =>
+    Object.entries(localStorage).filter(([key]) =>
+      key.startsWith("deliveryway.home.checkoutType.v1:"),
+    ),
+  );
+  expect(persistedModeEntries).toEqual([[MODE_KEY, "delivery"]]);
 
   await page.reload();
   await dismissAvailabilityPopup(page);
   await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
+  await expectActiveMode(page, /Lieferung|Delivery/i);
+});
+
+test("pickup remains selected after reload", async ({ page }) => {
+  await page.goto("/");
+  await dismissAvailabilityPopup(page);
+
+  await page.getByRole("button", { name: /Abholung|Pickup/i }).click();
+  await expectActiveMode(page, /Abholung|Pickup/i);
+  await page.reload();
+  await dismissAvailabilityPopup(page);
+
+  await expectActiveMode(page, /Abholung|Pickup/i);
+  expect(await page.evaluate((key) => localStorage.getItem(key), MODE_KEY)).toBe("pickup");
+});
+
+test("missing or incomplete address safely falls back to pickup", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(
+    ({ modeKey, locationKey }) => {
+      localStorage.setItem(modeKey, "delivery");
+      localStorage.setItem(
+        locationKey,
+        JSON.stringify({
+          lat: 51.496563,
+          lng: 7.0480415,
+          address: { street: "Katernberger Straße", city: "Essen" },
+        }),
+      );
+    },
+    { modeKey: MODE_KEY, locationKey: DELIVERY_LOCATION_KEY },
+  );
+  await page.reload();
+  await dismissAvailabilityPopup(page);
+
+  await expectActiveMode(page, /Abholung|Pickup/i);
+  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
+});
+
+test("mode preference does not leak across restaurant or domain scopes", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(
+    ({ locationKey, location }) => {
+      localStorage.setItem(locationKey, JSON.stringify(location));
+      localStorage.setItem(
+        "deliveryway.home.checkoutType.v1:other.example:cmrt14mh8000907pdvayjjgst",
+        "delivery",
+      );
+      localStorage.setItem(
+        "deliveryway.home.checkoutType.v1:american-corner.de:other-restaurant",
+        "delivery",
+      );
+    },
+    { locationKey: DELIVERY_LOCATION_KEY, location: storedAddress },
+  );
+  await page.reload();
+  await dismissAvailabilityPopup(page);
+
+  await expectActiveMode(page, /Abholung|Pickup/i);
+});
+
+test("stored delivery falls back when the restaurant disables delivery", async ({ page }) => {
+  const pickupOnlyHomeBody = Buffer.from(
+    JSON.stringify(disableDelivery(JSON.parse(productionHomeJson))),
+  );
+  await page.route("https://api.delivery-way.de/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.endsWith("/home")) {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: {
+        "access-control-allow-origin": "*",
+        "content-type": "application/json",
+      },
+      body: pickupOnlyHomeBody,
+    });
+  });
+  await page.addInitScript(({ restaurantId, branchId }) => {
+    localStorage.setItem(
+      "deliveryway-public-branch",
+      JSON.stringify({
+        restaurantId,
+        branch: {
+          id: branchId,
+          name: "American Corner",
+          restaurantId,
+          isActive: true,
+          isMain: true,
+          isOnlyBranch: true,
+          settings: { allowedOrderTypes: ["TAKEAWAY"] },
+        },
+      }),
+    );
+  }, { restaurantId: RESTAURANT_ID, branchId: BRANCH_ID });
+  await page.goto("/");
+  await page.evaluate(
+    ({ modeKey, locationKey, location }) => {
+      localStorage.setItem(modeKey, "delivery");
+      localStorage.setItem(locationKey, JSON.stringify(location));
+    },
+    { modeKey: MODE_KEY, locationKey: DELIVERY_LOCATION_KEY, location: storedAddress },
+  );
+  await page.reload();
+  await dismissAvailabilityPopup(page);
+
+  await expectActiveMode(page, /Abholung|Pickup/i);
+  await expect(page.getByRole("button", { name: /Lieferung|Delivery/i })).toHaveCount(0);
 });
 
 test("the mobile variant does not resurrect the desktop address portal", async ({ page }) => {

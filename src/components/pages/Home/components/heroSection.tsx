@@ -40,8 +40,10 @@ import {
 } from "@/lib/branch-selector";
 import {
   checkoutTypeToOrderType,
+  getStoredHomeCheckoutTypePreference,
   resolveHomeCheckoutType,
   setStoredCheckoutTypePreference,
+  setStoredHomeCheckoutTypePreference,
 } from "@/lib/checkout-type-preference";
 import {
   formatStoredDeliveryAddress,
@@ -63,6 +65,7 @@ import type { GoogleLatLngLiteral } from "@/types/google-maps";
 import type { HomeBranch } from "@/types/home";
 
 type HeroSectionProps = {
+  restaurantId?: string | null;
   restaurantName?: string;
   tagline?: string;
   title?: string;
@@ -86,6 +89,7 @@ const isGuestUser = (user: ReturnType<typeof useAuthContext>["user"]) =>
   user?.isGuest === true || String(user?.role || "").toUpperCase() === "GUEST";
 
 export const HeroSection = ({
+  restaurantId,
   title,
   description,
   heroImage = "/hero.png",
@@ -133,6 +137,13 @@ export const HeroSection = ({
     () => normalizeBranch(branch ?? user?.branch),
     [branch, user?.branch],
   );
+  const fulfillmentPreferenceRestaurantId = String(
+    restaurantId ??
+      selectedBranch?.restaurantId ??
+      user?.restaurantId ??
+      user?.tenantId ??
+      "",
+  ).trim() || null;
   const isSingleBranchRestaurant = Boolean(selectedBranch?.isOnlyBranch);
   const showBranchLocationControls = shouldShowBranchLocationControls(
     selectedBranch?.isOnlyBranch,
@@ -251,17 +262,33 @@ export const HeroSection = ({
   ]);
 
   useEffect(() => {
-    const preferredMode = resolveHomeCheckoutType(availableModes);
+    if (!isDeliveryLocationHydrated) return;
+
+    const preferredMode = resolveHomeCheckoutType({
+      availableTypes: availableModes,
+      storedPreference: getStoredHomeCheckoutTypePreference({
+        restaurantId: fulfillmentPreferenceRestaurantId,
+      }),
+      hasValidDeliveryAddress: hasCompleteGuestDeliveryAddress,
+    });
 
     if (preferredMode) {
       setMode(preferredMode);
     }
-  }, [availableModes]);
+  }, [
+    availableModes,
+    fulfillmentPreferenceRestaurantId,
+    hasCompleteGuestDeliveryAddress,
+    isDeliveryLocationHydrated,
+  ]);
 
   const applyModeChange = useCallback(
     (nextMode: BranchSearchMode) => {
       setMode(nextMode);
       setStoredCheckoutTypePreference(nextMode);
+      setStoredHomeCheckoutTypePreference(nextMode, {
+        restaurantId: fulfillmentPreferenceRestaurantId,
+      });
 
       if (selectedBranch) {
         persistSelectedBranch(
@@ -276,7 +303,7 @@ export const HeroSection = ({
         );
       }
     },
-    [selectedBranch, setUser],
+    [fulfillmentPreferenceRestaurantId, selectedBranch, setUser],
   );
 
   const rememberSelectedDeliveryAddress = useCallback(
