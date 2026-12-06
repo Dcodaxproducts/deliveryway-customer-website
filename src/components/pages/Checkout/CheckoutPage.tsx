@@ -12,6 +12,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useCart } from "@/hooks/useCart";
 import { useHome } from "@/hooks/useHome";
+import { LoyaltyRegistrationPrompt } from "@/components/pages/Home/components/LoyaltyProgramSection";
 import { useCustomerLoyaltyQuery } from "@/hooks/useLoyalty";
 import { usePayments } from "@/hooks/usePayments";
 import { toast } from "sonner";
@@ -78,14 +79,13 @@ import {
   getCheckoutTipAmount,
 } from "@/components/pages/Checkout/utils/checkout-ordering-controls";
 import {
-  getGuestDeliveryAddressFromStoredLocation,
   getGuestDeliveryAddressError,
   getGuestDeliveryAddressPayload,
-  hasGuestDeliveryAddress,
   trimGuestDeliveryAddress,
 } from "@/components/pages/Checkout/utils/guest-delivery-address";
-import { getStoredDeliveryLocation } from "@/lib/delivery-location";
+import { useGuestDeliveryAddress } from "@/components/pages/Checkout/hooks/useGuestDeliveryAddress";
 import {
+  focusFirstInvalidGuestContactInput,
   getGuestContactErrors,
   getGuestContactPayload,
   getSavedGuestContact,
@@ -103,19 +103,6 @@ import {
   getCheckoutQuotePayload,
 } from "@/components/pages/Checkout/utils/checkout-quote";
 import { Button } from "@/components/ui/button";
-
-const emptyGuestDeliveryAddress: CheckoutAddressValues = {
-  street: "",
-  houseNumber: "",
-  postalCode: "",
-  city: "",
-  state: "",
-  country: "",
-  area: "",
-  lat: "",
-  lng: "",
-  isDefault: false,
-};
 
 type GuestPrivacyPolicy = {
   title: string;
@@ -660,7 +647,7 @@ function CheckoutPageContent() {
 
   const [selectedAddress, setSelectedAddress] = useState<string | null>("");
   const [guestDeliveryAddress, setGuestDeliveryAddress] =
-    useState<CheckoutAddressValues>(emptyGuestDeliveryAddress);
+    useGuestDeliveryAddress(isGuest);
   const [note, setNote] = useState("");
   const [customer, setCustomer] = useState({
     name: "",
@@ -708,20 +695,6 @@ function CheckoutPageContent() {
   const pickupAllowed =
     !checkoutBranch?.settings?.allowedOrderTypes?.length ||
     branchSupportsPickup(checkoutBranch);
-
-  useEffect(() => {
-    if (!isGuest) return;
-
-    const storedAddress = getGuestDeliveryAddressFromStoredLocation(
-      getStoredDeliveryLocation(),
-    );
-
-    if (!storedAddress) return;
-
-    setGuestDeliveryAddress((currentAddress) =>
-      hasGuestDeliveryAddress(currentAddress) ? currentAddress : storedAddress,
-    );
-  }, [isGuest]);
 
   useEffect(() => {
     if (
@@ -1406,14 +1379,7 @@ function CheckoutPageContent() {
       if (isGuest && !hasGuestContact(customer)) {
         const errors = getGuestContactErrors(customer);
         setContactErrors(errors);
-        const firstInvalidField = (["name", "phone", "email"] as const).find(
-          (field) => errors[field],
-        );
-        document
-          .querySelector<HTMLInputElement>(
-            `[name="guest-${firstInvalidField}"]`,
-          )
-          ?.focus();
+        focusFirstInvalidGuestContactInput(errors);
         return;
       }
 
@@ -1472,13 +1438,13 @@ function CheckoutPageContent() {
         ) {
           document
             .querySelector<HTMLInputElement>(
-              '[name="checkout-delivery-street"]',
+              '[name="delivery-street"]',
             )
             ?.focus();
         } else if (guestDeliveryAddressError === "houseNumberRequired") {
           document
             .querySelector<HTMLInputElement>(
-              '[name="checkout-delivery-house-number"]',
+              '[name="delivery-house-number"]',
             )
             ?.focus();
         }
@@ -1756,6 +1722,15 @@ function CheckoutPageContent() {
 
   return (
     <div className="mx-auto mb-[113px] mt-[63px] max-w-[1400px] px-4 pb-[calc(86px+env(safe-area-inset-bottom))] md:px-30 lg:pb-0">
+      {isGuest ? (
+        <div className="mb-6">
+          <LoyaltyRegistrationPrompt
+            compact
+            program={homeQuery.data?.data.loyaltyProgram}
+            currency={homeQuery.data?.data.config?.currency}
+          />
+        </div>
+      ) : null}
       <div className="grid grid-cols-1 gap-y-[38px] lg:grid-cols-12 lg:gap-x-16">
         <div className="contents lg:col-span-7 lg:block">
           <div className="order-1">
@@ -1898,7 +1873,7 @@ function CheckoutPageContent() {
               type="button"
               onClick={handleCloseStripePayment}
               className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
-              aria-label="Close payment popup"
+              aria-label={t("closePaymentPopup")}
             >
               <X className="h-4 w-4" />
             </button>

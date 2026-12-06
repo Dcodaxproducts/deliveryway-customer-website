@@ -11,7 +11,10 @@ import {
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
-import type { GuestContactErrors } from "@/components/pages/Checkout/utils/guest-contact";
+import {
+  GUEST_CONTACT_INPUT_IDS,
+  type GuestContactErrors,
+} from "@/components/pages/Checkout/utils/guest-contact";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -196,20 +199,24 @@ const CustomerDetailsForm = ({
       <div className="space-y-[36px]">
         {/* Name */}
         <div className="space-y-[16px]">
-          <label className="text-md font-medium text-gray-900">
+          <label
+            htmlFor={GUEST_CONTACT_INPUT_IDS.name}
+            className="text-md font-medium text-gray-900"
+          >
             {t("name")}
           </label>
 
           {editable ? (
             <input
               type="text"
-              name="guest-name"
+              id={GUEST_CONTACT_INPUT_IDS.name}
+              name={GUEST_CONTACT_INPUT_IDS.name}
               value={customer.name}
               onChange={(event) =>
                 updateCustomerField("name", event.target.value)
               }
               placeholder={t("namePlaceholder")}
-              autoComplete="name"
+              autoComplete="section-customer name"
               minLength={2}
               maxLength={100}
               required
@@ -245,20 +252,24 @@ const CustomerDetailsForm = ({
 
         {/* Contact */}
         <div className="space-y-[16px]">
-          <label className="text-md font-medium text-gray-900">
+          <label
+            htmlFor={GUEST_CONTACT_INPUT_IDS.phone}
+            className="text-md font-medium text-gray-900"
+          >
             {t("contact")}
           </label>
 
           {editable ? (
             <input
               type="tel"
-              name="guest-phone"
+              id={GUEST_CONTACT_INPUT_IDS.phone}
+              name={GUEST_CONTACT_INPUT_IDS.phone}
               value={customer.phone}
               onChange={(event) =>
                 updateCustomerField("phone", event.target.value)
               }
               placeholder={t("phonePlaceholder")}
-              autoComplete="tel"
+              autoComplete="section-customer tel"
               inputMode="tel"
               maxLength={30}
               required
@@ -293,20 +304,24 @@ const CustomerDetailsForm = ({
         </div>
         {/* Email */}
         <div className="space-y-[16px]">
-          <label className="text-md font-medium text-gray-900">
+          <label
+            htmlFor={GUEST_CONTACT_INPUT_IDS.email}
+            className="text-md font-medium text-gray-900"
+          >
             {t("email")}
           </label>
 
           {editable ? (
             <input
               type="email"
-              name="guest-email"
+              id={GUEST_CONTACT_INPUT_IDS.email}
+              name={GUEST_CONTACT_INPUT_IDS.email}
               value={customer.email}
               onChange={(event) =>
                 updateCustomerField("email", event.target.value)
               }
               placeholder={t("emailPlaceholder")}
-              autoComplete="email"
+              autoComplete="section-customer email"
               maxLength={254}
               required
               aria-invalid={Boolean(contactErrors.email)}

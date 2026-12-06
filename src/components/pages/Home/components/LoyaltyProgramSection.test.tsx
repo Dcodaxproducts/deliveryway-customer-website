@@ -4,7 +4,10 @@ import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { LoyaltyProgramSection } from "./LoyaltyProgramSection";
+import {
+  LoyaltyProgramSection,
+  LoyaltyRegistrationPrompt,
+} from "./LoyaltyProgramSection";
 
 const loyaltyQueryMock = vi.hoisted(() => vi.fn());
 
@@ -28,6 +31,23 @@ afterEach(() => {
 });
 
 describe("LoyaltyProgramSection", () => {
+  it("offers registration only when a configured earn rate is active", () => {
+    render(
+      <LoyaltyRegistrationPrompt
+        program={{
+          isActive: true,
+          pointsPerCurrencyUnit: 0.25,
+          currencyAmountPerPoint: 1,
+          minimumRedeemPoints: 20,
+        }}
+        currency="EUR"
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "guestTitle" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "register" }).getAttribute("href")).toBe("/register");
+  });
+
   it("announces a bounded loading state", () => {
     loyaltyQueryMock.mockReturnValue({ isLoading: true });
     render(<LoyaltyProgramSection />);

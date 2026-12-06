@@ -67,6 +67,23 @@ export const parseCoordinateQuery = (
   return { lat, lng };
 };
 
+export const shouldFetchAddressPredictions = ({
+  isPredictionPanelOpen,
+  isReady,
+  hasGoogleMaps,
+  query,
+}: {
+  isPredictionPanelOpen: boolean;
+  isReady: boolean;
+  hasGoogleMaps: boolean;
+  query: string;
+}) =>
+  isPredictionPanelOpen &&
+  isReady &&
+  hasGoogleMaps &&
+  query.length >= MIN_QUERY_LENGTH &&
+  !parseCoordinateQuery(query);
+
 const getAddressComponent = (
   components: GoogleAddressComponent[] | undefined,
   type: string,
@@ -213,10 +230,13 @@ export function AddressLocationPicker({
 
   useEffect(() => {
     if (
-      !isReady ||
       !googleMaps ||
-      trimmedQuery.length < MIN_QUERY_LENGTH ||
-      parseCoordinateQuery(trimmedQuery)
+      !shouldFetchAddressPredictions({
+        isPredictionPanelOpen,
+        isReady,
+        hasGoogleMaps: true,
+        query: trimmedQuery,
+      })
     ) {
       setPredictions([]);
       setIsSearching(false);
@@ -252,7 +272,7 @@ export function AddressLocationPicker({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [googleMaps, isReady, trimmedQuery]);
+  }, [googleMaps, isPredictionPanelOpen, isReady, trimmedQuery]);
 
   const reverseGeocode = useCallback(
     (nextCoordinates: GoogleLatLngLiteral) => {
@@ -617,7 +637,7 @@ export function AddressLocationPicker({
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-[#6B7280]">
               <Loader2 className="h-5 w-5 animate-spin text-primary" />
-              Loading Google map...
+              {t("loadingGoogleMap")}
             </div>
           )}
         </div>

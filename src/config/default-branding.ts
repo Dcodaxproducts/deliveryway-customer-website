@@ -29,4 +29,7 @@ export const DEFAULT_BRANDING: Branding = {
   showPopularItems: true,
   showHeroBanner: true,
   showAppPromotion: true,
+  announcementEnabled: false,
+  announcementMessageEn: "",
+  announcementMessageDe: "",
 };

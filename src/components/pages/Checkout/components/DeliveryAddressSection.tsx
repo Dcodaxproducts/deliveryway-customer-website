@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ChangeEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Check, ChevronLeft, ChevronRight, MapPin, Plus } from "lucide-react";
 import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
 import { AddressModal } from "@/components/forms/AddressModal";
@@ -40,6 +46,24 @@ interface Props {
   guestDeliveryAddress: CheckoutAddressValues;
   setGuestDeliveryAddress: (value: CheckoutAddressValues) => void;
 }
+
+export const DELIVERY_ADDRESS_INPUT_IDS = {
+  street: "delivery-street",
+  houseNumber: "delivery-house-number",
+  postalCode: "delivery-postal-code",
+  city: "delivery-city",
+} as const;
+
+export const shouldApplyDeliveryFieldChange = ({
+  isFocused,
+  inputType,
+}: {
+  isFocused: boolean;
+  inputType?: string;
+}) =>
+  isFocused &&
+  inputType !== "insertReplacementText" &&
+  inputType !== "insertFromAutoFill";
 
 export function DeliveryAddressSection({
   selectedAddress,
@@ -84,11 +108,21 @@ export function DeliveryAddressSection({
 
   const updateGuestAddressField = (
     field: keyof CheckoutAddressValues,
-    value: string,
+    event: ChangeEvent<HTMLInputElement>,
   ) => {
+    const nativeEvent = event.nativeEvent as InputEvent;
+    if (
+      !shouldApplyDeliveryFieldChange({
+        isFocused: document.activeElement === event.currentTarget,
+        inputType: nativeEvent.inputType,
+      })
+    ) {
+      return;
+    }
+
     setGuestDeliveryAddress({
       ...guestDeliveryAddress,
-      [field]: value,
+      [field]: event.currentTarget.value,
     });
   };
 
@@ -272,15 +306,19 @@ export function DeliveryAddressSection({
 
           <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
+              <label
+                htmlFor={DELIVERY_ADDRESS_INPUT_IDS.street}
+                className="text-sm font-medium text-gray-700"
+              >
                 {t("street")}
               </label>
               <Input
-                name="checkout-delivery-street"
-                autoComplete="off"
+                id={DELIVERY_ADDRESS_INPUT_IDS.street}
+                name={DELIVERY_ADDRESS_INPUT_IDS.street}
+                autoComplete="section-delivery shipping address-line1"
                 value={guestDeliveryAddress.street}
                 onChange={(event) =>
-                  updateGuestAddressField("street", event.target.value)
+                  updateGuestAddressField("street", event)
                 }
                 placeholder={t("streetPlaceholder")}
                 className="h-12 rounded-xl border-gray-200"
@@ -288,15 +326,19 @@ export function DeliveryAddressSection({
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
+              <label
+                htmlFor={DELIVERY_ADDRESS_INPUT_IDS.houseNumber}
+                className="text-sm font-medium text-gray-700"
+              >
                 {addressT("houseNumber")}
               </label>
               <Input
-                name="checkout-delivery-house-number"
-                autoComplete="off"
+                id={DELIVERY_ADDRESS_INPUT_IDS.houseNumber}
+                name={DELIVERY_ADDRESS_INPUT_IDS.houseNumber}
+                autoComplete="section-delivery shipping address-line2"
                 value={guestDeliveryAddress.houseNumber}
                 onChange={(event) =>
-                  updateGuestAddressField("houseNumber", event.target.value)
+                  updateGuestAddressField("houseNumber", event)
                 }
                 placeholder={t("houseNumberPlaceholder")}
                 className="h-12 rounded-xl border-gray-200"
@@ -304,15 +346,19 @@ export function DeliveryAddressSection({
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
+              <label
+                htmlFor={DELIVERY_ADDRESS_INPUT_IDS.postalCode}
+                className="text-sm font-medium text-gray-700"
+              >
                 {t("postalCode")}
               </label>
               <Input
-                name="checkout-delivery-postal-code"
-                autoComplete="off"
+                id={DELIVERY_ADDRESS_INPUT_IDS.postalCode}
+                name={DELIVERY_ADDRESS_INPUT_IDS.postalCode}
+                autoComplete="section-delivery shipping postal-code"
                 value={guestDeliveryAddress.postalCode}
                 onChange={(event) =>
-                  updateGuestAddressField("postalCode", event.target.value)
+                  updateGuestAddressField("postalCode", event)
                 }
                 placeholder={t("postalCodePlaceholder")}
                 className="h-12 rounded-xl border-gray-200"
@@ -320,15 +366,19 @@ export function DeliveryAddressSection({
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
+              <label
+                htmlFor={DELIVERY_ADDRESS_INPUT_IDS.city}
+                className="text-sm font-medium text-gray-700"
+              >
                 {t("city")}
               </label>
               <Input
-                name="checkout-delivery-city"
-                autoComplete="off"
+                id={DELIVERY_ADDRESS_INPUT_IDS.city}
+                name={DELIVERY_ADDRESS_INPUT_IDS.city}
+                autoComplete="section-delivery shipping address-level2"
                 value={guestDeliveryAddress.city}
                 onChange={(event) =>
-                  updateGuestAddressField("city", event.target.value)
+                  updateGuestAddressField("city", event)
                 }
                 placeholder={t("cityPlaceholder")}
                 className="h-12 rounded-xl border-gray-200"
@@ -350,7 +400,7 @@ export function DeliveryAddressSection({
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-[24px] font-semibold text-gray-900">
-          Where should we deliver?
+          {t("deliveryPrompt")}
         </h2>
 
         <Button
@@ -441,7 +491,7 @@ export function DeliveryAddressSection({
             {canScrollLeft ? (
               <button
                 type="button"
-                aria-label="Previous delivery addresses"
+                aria-label={t("previousDeliveryAddresses")}
                 onClick={() => scrollAddressPage("left")}
                 className="flex size-11 items-center justify-center rounded-[12px] bg-white text-gray-900 shadow-[0_12px_30px_rgba(15,23,42,0.14)] transition hover:-translate-y-0.5 hover:text-primary"
               >
@@ -454,7 +504,7 @@ export function DeliveryAddressSection({
               <div
                 ref={addressRailRef}
                 role="listbox"
-                aria-label="Saved delivery addresses"
+                aria-label={t("savedDeliveryAddresses")}
                 tabIndex={0}
                 {...dragScrollHandlers}
                 className="grid auto-cols-[calc((100%_-_1.25rem)/2)] grid-flow-col grid-rows-1 gap-5 overflow-x-auto scroll-smooth px-4 pb-10 pt-5 [scrollbar-width:none] active:cursor-grabbing [&::-webkit-scrollbar]:hidden"
@@ -529,7 +579,7 @@ export function DeliveryAddressSection({
             {canScrollRight ? (
               <button
                 type="button"
-                aria-label="Next delivery addresses"
+                aria-label={t("nextDeliveryAddresses")}
                 onClick={() => scrollAddressPage("right")}
                 className="flex size-11 items-center justify-center rounded-[12px] bg-white text-gray-900 shadow-[0_12px_30px_rgba(15,23,42,0.14)] transition hover:-translate-y-0.5 hover:text-primary"
               >

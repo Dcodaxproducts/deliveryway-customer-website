@@ -8,13 +8,58 @@ import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { useCustomerLoyaltyQuery } from "@/hooks/useLoyalty";
 import { isCustomerAccountUser } from "@/lib/auth";
+import type { HomeLoyaltyProgram } from "@/types/home";
 
 const formatPoints = (value: number) =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(
     Math.max(0, value),
   );
 
-export function LoyaltyProgramSection() {
+type LoyaltyPromptProps = {
+  program?: HomeLoyaltyProgram | null;
+  currency?: string | null;
+  compact?: boolean;
+};
+
+const formatEarnRate = (program: HomeLoyaltyProgram, currency: string) => {
+  const points = new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: 2,
+  }).format(program.pointsPerCurrencyUnit);
+  return { points, amount: 1, currency };
+};
+
+export function LoyaltyRegistrationPrompt({
+  program,
+  currency,
+  compact = false,
+}: LoyaltyPromptProps) {
+  const t = useTranslations("home.loyalty");
+  if (!program?.isActive || program.pointsPerCurrencyUnit <= 0) return null;
+  const earnRate = formatEarnRate(program, currency || "EUR");
+
+  return (
+    <section
+      aria-labelledby={compact ? "checkout-loyalty-title" : "guest-loyalty-title"}
+      className={compact ? "rounded-2xl border border-primary/20 bg-primary/5 p-4" : "mx-auto max-w-[1400px] px-4 py-6 sm:px-6"}
+    >
+      <div className={compact ? "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" : "rounded-[28px] border border-primary/15 bg-primary/5 p-5 sm:flex sm:items-center sm:justify-between sm:p-7"}>
+        <div>
+          <h2 id={compact ? "checkout-loyalty-title" : "guest-loyalty-title"} className="text-lg font-bold text-gray-950">
+            {t("guestTitle")}
+          </h2>
+          <p className="mt-1 text-sm text-gray-600">
+            {t("guestEarnRule", earnRate)}
+          </p>
+        </div>
+        <Link href="/register" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white sm:mt-0">
+          {t("register")}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+export function LoyaltyProgramSection({ program, currency }: LoyaltyPromptProps) {
   const t = useTranslations("home.loyalty");
   const { user, token } = useAuth();
   const isCustomer = isCustomerAccountUser(user);
@@ -24,7 +69,9 @@ export function LoyaltyProgramSection() {
     enabled: isCustomer,
   });
 
-  if (!isCustomer || !token) return null;
+  if (!isCustomer || !token) {
+    return <LoyaltyRegistrationPrompt program={program} currency={currency} />;
+  }
 
   if (loyaltyQuery.isLoading) {
     return (
