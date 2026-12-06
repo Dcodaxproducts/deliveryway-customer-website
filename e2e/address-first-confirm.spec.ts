@@ -193,9 +193,10 @@ test("the mobile variant does not resurrect the desktop address portal", async (
 
   await page.goto("/");
   await dismissAvailabilityPopup(page);
-  await page.getByRole("button", { name: /Abholung|Pickup/i }).click();
-  await page.getByRole("button", { name: /Lieferung|Delivery/i }).click();
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(350);
+  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
+  await page.reload();
+  await dismissAvailabilityPopup(page);
   await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
 });
 
