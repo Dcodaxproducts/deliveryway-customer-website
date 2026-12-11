@@ -51,6 +51,15 @@ const dismissAvailabilityPopup = async (page: Page) => {
   }
 };
 
+const choosePickupIfRequired = async (page: Page) => {
+  const dialog = page
+    .locator('[role="dialog"][data-state="open"]')
+    .filter({ hasText: /Wie möchten Sie bestellen|How would you like your order/i });
+  if ((await dialog.count()) === 0) return;
+  await dialog.getByRole("button", { name: /Abholung|Pickup/i }).click();
+  await expect(dialog).toHaveCount(0);
+};
+
 const delayNextDeliveryLocationWrite = async (page: Page) => {
   await page.evaluate((storageKey) => {
     localStorage.removeItem(storageKey);
@@ -345,10 +354,18 @@ test("authenticated selected saved address stays confirmed across two reloads", 
   ).toBeVisible();
 });
 
-test("clean first visit and two reloads stay pickup until explicit Delivery", async ({ page }) => {
+test("clean first visit requires a choice and never reopens after pickup", async ({ page }) => {
   await mockAuthenticatedAddressBook(page, [savedAddress]);
   await page.goto("/");
   await dismissAvailabilityPopup(page);
+
+  const choice = page
+    .locator('[role="dialog"][data-state="open"]')
+    .filter({ hasText: /Wie möchten Sie bestellen|How would you like your order/i });
+  await expect(choice).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(choice).toBeVisible();
+  await choice.getByRole("button", { name: /Abholung|Pickup/i }).click();
 
   for (let visit = 0; visit < 3; visit += 1) {
     await expectActiveMode(page, /Abholung|Pickup/i);
@@ -496,6 +513,7 @@ test("legacy incomplete delivery reload downgrades to pickup without a modal", a
 test("custom-domain header omits the restaurant location chip", async ({ page }) => {
   await page.goto("/");
   await dismissAvailabilityPopup(page);
+  await choosePickupIfRequired(page);
 
   await expect(page.locator("nav").getByText("American Corner", { exact: true })).toHaveCount(0);
   await expect(
@@ -509,6 +527,7 @@ test("switching to German updates all visible ordering copy atomically", async (
   });
   await page.goto("/");
   await dismissAvailabilityPopup(page);
+  await choosePickupIfRequired(page);
 
   await expect(page.getByText("Ready to order?", { exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: /Change language/i }).click();

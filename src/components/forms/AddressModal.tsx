@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
+import { AddressAutocompleteInput } from "@/components/common/branch-selector/AddressAutocompleteInput";
 import {
   Dialog,
   DialogContent,
@@ -515,14 +516,21 @@ export function AddressModal({
                         <label className={LABEL_TEXT_CLASS}>
                           {t("streetAddress")}
                         </label>
-                        <div className="relative">
-                          <MapPin className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                          <Input
-                            placeholder={t("streetPlaceholder")}
-                            {...register("street")}
-                            className="h-[56px] rounded-[16px] border-0 bg-[#F6F6F6] pl-11 pr-4 text-[15px] shadow-none focus-visible:ring-1 focus-visible:ring-primary"
-                          />
-                        </div>
+                        <AddressAutocompleteInput
+                          id="address-street"
+                          name="street"
+                          value={selectedStreet}
+                          onChange={(value) => {
+                            setAddressValue("street", value);
+                            setAddressValue("lat", "");
+                            setAddressValue("lng", "");
+                          }}
+                          onSelect={handleLocationSelect}
+                          placeholder={t("streetPlaceholder")}
+                          autoComplete="section-address shipping address-line1"
+                          ariaLabel={t("streetAddress")}
+                          className="h-[56px] w-full rounded-[16px] border-0 bg-[#F6F6F6] pl-11 pr-4 text-[15px] shadow-none outline-none focus:ring-1 focus:ring-primary"
+                        />
                         {errors.street?.message ? (
                           <p className="text-xs font-medium text-primary">
                             {errors.street.message}
@@ -612,31 +620,11 @@ export function AddressModal({
                 <input type="hidden" {...register("lat")} />
                 <input type="hidden" {...register("lng")} />
 
-                <div className="rounded-[18px] border border-gray-100 bg-white px-4 py-3 text-sm text-gray-600 shadow-sm">
-                  <div className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[12px] bg-primary/10 text-primary">
-                      <MapPin className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-gray-950">
-                        {t("mapLocation")}
-                      </p>
-                      <p className="mt-1 text-xs leading-5 text-gray-500">
-                        {selectedCoordinates
-                          ? t("mapLocationSelected", {
-                              lat: selectedCoordinates.lat.toFixed(5),
-                              lng: selectedCoordinates.lng.toFixed(5),
-                            })
-                          : t("mapLocationDescription")}
-                      </p>
-                      {errors.lat?.message || errors.lng?.message ? (
-                        <p className="mt-2 text-xs font-medium text-primary">
-                          {errors.lat?.message || errors.lng?.message}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
+                {errors.lat?.message || errors.lng?.message ? (
+                  <p role="alert" className="text-xs font-medium text-primary">
+                    {errors.lat?.message || errors.lng?.message}
+                  </p>
+                ) : null}
               </div>
 
               {locationPickerOpen ? (

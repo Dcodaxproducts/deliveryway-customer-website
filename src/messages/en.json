@@ -168,6 +168,15 @@
     "addNameLater": "You can always add your name later"
   },
   "home": {
+    "fulfillmentChoice": {
+      "eyebrow": "Before you start",
+      "title": "How would you like your order?",
+      "description": "Choose delivery or pickup so we can show the right availability and prices.",
+      "delivery": "Delivery",
+      "deliveryDescription": "Enter a covered address before delivery is activated.",
+      "pickup": "Pickup",
+      "pickupDescription": "Collect your order directly from this branch."
+    },
     "hero": {
       "defaultTitle": "Are you starving?",
       "defaultTagline": "Good Food, great mood",

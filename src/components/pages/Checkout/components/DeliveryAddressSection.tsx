@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Check, ChevronLeft, ChevronRight, MapPin, Plus } from "lucide-react";
 import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
+import { AddressAutocompleteInput } from "@/components/common/branch-selector/AddressAutocompleteInput";
 import { AddressModal } from "@/components/forms/AddressModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -312,16 +313,23 @@ export function DeliveryAddressSection({
               >
                 {t("street")}
               </label>
-              <Input
+              <AddressAutocompleteInput
                 id={DELIVERY_ADDRESS_INPUT_IDS.street}
                 name={DELIVERY_ADDRESS_INPUT_IDS.street}
                 autoComplete="section-delivery shipping address-line1"
                 value={guestDeliveryAddress.street}
-                onChange={(event) =>
-                  updateGuestAddressField("street", event)
+                onChange={(value) =>
+                  setGuestDeliveryAddress({
+                    ...guestDeliveryAddress,
+                    street: value,
+                    lat: "",
+                    lng: "",
+                  })
                 }
+                onSelect={handleGuestLocationSelect}
+                ariaLabel={t("street")}
                 placeholder={t("streetPlaceholder")}
-                className="h-12 rounded-xl border-gray-200"
+                className="h-12 w-full rounded-xl border border-gray-200 bg-white pl-11 pr-4 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
               />
             </div>
 

@@ -140,9 +140,8 @@ export function ItemsLayout({
     configCurrency: homeQuery.data?.data.config?.currency,
     restaurant: homeQuery.data?.data.restaurant,
   });
-  const dealsRestaurantId = contentSource === "menu" ? restaurantId : "";
   const dealsQuery = useCustomerDeals({
-    restaurantId: dealsRestaurantId,
+    restaurantId,
     branchId,
     locale,
     limit: 20,
@@ -577,10 +576,11 @@ export function ItemsLayout({
 
       {/* ITEMS */}
       <main className="min-w-0 flex-1">
-        {contentSource === "menu" ? (
+        <section id="deals">
           <CustomerDealsSection
             deals={dealsQuery.deals}
             isLoading={dealsQuery.isLoading}
+            isError={dealsQuery.isError}
             addingDealId={
               addDealMutation.isPending
                 ? (addDealMutation.variables?.deal.id ?? null)
@@ -591,7 +591,7 @@ export function ItemsLayout({
             compact
             currency={currency}
           />
-        ) : null}
+        </section>
 
         <ItemsListing
           activeSectionId={activeSectionId}

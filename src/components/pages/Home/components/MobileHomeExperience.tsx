@@ -15,6 +15,8 @@ import { PromotionalItemsSection } from "@/components/pages/Home/components/Prom
 import { CustomerDealsSection } from "@/components/pages/Home/components/CustomerDealsSection";
 import { MobileStorefrontRail } from "@/components/pages/Home/components/MobileStorefrontRail";
 import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
+import { AddressAutocompleteInput } from "@/components/common/branch-selector/AddressAutocompleteInput";
+import { FulfillmentChoiceDialog } from "@/components/pages/Home/components/FulfillmentChoiceDialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -67,7 +69,8 @@ type MobileHomeExperienceProps = {
   onCheckoutTypeChange?: (
     checkoutType: CheckoutTypePreference,
     deliveryLocation?: StoredDeliveryLocation,
-  ) => boolean | void;
+  ) => boolean | "external" | void;
+  requiresFulfillmentChoice?: boolean;
 };
 
 const getCategoryImage = (category: HomeCategory) =>
@@ -100,6 +103,7 @@ export function MobileHomeExperience({
   checkoutType = "delivery",
   availableCheckoutTypes = ["delivery", "pickup"],
   onCheckoutTypeChange,
+  requiresFulfillmentChoice = false,
 }: MobileHomeExperienceProps) {
   const router = useRouter();
   const t = useTranslations("home.mobile");
@@ -108,6 +112,7 @@ export function MobileHomeExperience({
     useState<CheckoutTypePreference>(checkoutType);
   const [deliveryLocationDialogOpen, setDeliveryLocationDialogOpen] =
     useState(false);
+  const [fulfillmentChoiceOpen, setFulfillmentChoiceOpen] = useState(false);
   const [deliveryLocationDraft, setDeliveryLocationDraft] =
     useState<MobileDeliveryLocationDraft | null>(null);
   const [isConfirmingDeliveryLocation, setIsConfirmingDeliveryLocation] =
@@ -116,6 +121,24 @@ export function MobileHomeExperience({
   useEffect(() => {
     setSelectedCheckoutType(checkoutType);
   }, [checkoutType]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") {
+      setFulfillmentChoiceOpen(false);
+      return;
+    }
+
+    const mediaQuery = window.matchMedia("(max-width: 767px)");
+    const syncChoiceVisibility = () => {
+      setFulfillmentChoiceOpen(
+        requiresFulfillmentChoice && mediaQuery.matches,
+      );
+    };
+
+    syncChoiceVisibility();
+    mediaQuery.addEventListener("change", syncChoiceVisibility);
+    return () => mediaQuery.removeEventListener("change", syncChoiceVisibility);
+  }, [requiresFulfillmentChoice]);
   const hasActiveDeals = deals.some(isDealActive);
   const featuredDeal = getFeaturedDeal(deals);
   const featuredImage = featuredDeal ? getDealImage(featuredDeal) : null;
@@ -126,12 +149,16 @@ export function MobileHomeExperience({
   const branchLabel = branch?.name || restaurantName;
   const visibleCategories = categories.slice(0, 10);
   const handleCheckoutTypeSelect = (option: CheckoutTypePreference) => {
-    if (onCheckoutTypeChange?.(option) === false) {
+    const result = onCheckoutTypeChange?.(option);
+    if (result === "external") return false;
+    if (result === false) {
       if (option === "delivery") setDeliveryLocationDialogOpen(true);
-      return;
+      return false;
     }
 
     setSelectedCheckoutType(option);
+    setFulfillmentChoiceOpen(false);
+    return true;
   };
   const handleSelectDeliveryLocation = (
     coordinates: GoogleLatLngLiteral,
@@ -203,6 +230,7 @@ export function MobileHomeExperience({
       }
 
       setSelectedCheckoutType("delivery");
+      setFulfillmentChoiceOpen(false);
       setDeliveryLocationDialogOpen(false);
       setDeliveryLocationDraft(null);
     } finally {
@@ -306,6 +334,15 @@ export function MobileHomeExperience({
         ) : null}
       </section>
 
+      <FulfillmentChoiceDialog
+        open={fulfillmentChoiceOpen}
+        availableModes={availableCheckoutTypes}
+        busy={isConfirmingDeliveryLocation}
+        onSelect={(mode) => {
+          handleCheckoutTypeSelect(mode);
+        }}
+      />
+
       <Dialog
         open={deliveryLocationDialogOpen}
         onOpenChange={setDeliveryLocationDialogOpen}
@@ -340,13 +377,27 @@ export function MobileHomeExperience({
                   className="space-y-1 text-sm font-medium text-gray-700"
                 >
                   <span>{heroT(label)}</span>
-                  <input
-                    value={deliveryLocationDraft.address[field] ?? ""}
-                    onChange={(event) =>
-                      updateDeliveryLocationDraft(field, event.target.value)
-                    }
-                    className="h-11 w-full rounded-xl border border-gray-200 px-3 outline-none focus:border-primary"
-                  />
+                  {field === "street" ? (
+                    <AddressAutocompleteInput
+                      id="mobile-delivery-street"
+                      value={deliveryLocationDraft.address.street ?? ""}
+                      onChange={(value) =>
+                        updateDeliveryLocationDraft("street", value)
+                      }
+                      onSelect={handleSelectDeliveryLocation}
+                      ariaLabel={heroT("street")}
+                      autoComplete="section-fulfillment shipping address-line1"
+                      className="h-11 w-full rounded-xl border border-gray-200 pl-11 pr-3 outline-none focus:border-primary"
+                    />
+                  ) : (
+                    <input
+                      value={deliveryLocationDraft.address[field] ?? ""}
+                      onChange={(event) =>
+                        updateDeliveryLocationDraft(field, event.target.value)
+                      }
+                      className="h-11 w-full rounded-xl border border-gray-200 px-3 outline-none focus:border-primary"
+                    />
+                  )}
                 </label>
               ))}
               <button

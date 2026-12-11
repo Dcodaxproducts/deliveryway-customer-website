@@ -19,6 +19,8 @@ import { useNearbyBranches } from "@/hooks/useBranches";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useUserLocation } from "@/hooks/useUserLocation";
 import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
+import { AddressAutocompleteInput } from "@/components/common/branch-selector/AddressAutocompleteInput";
+import { FulfillmentChoiceDialog } from "@/components/pages/Home/components/FulfillmentChoiceDialog";
 import { AddressModal } from "@/components/forms/AddressModal";
 import {
   Dialog,
@@ -118,6 +120,7 @@ export const HeroSection = ({
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [deliveryLocationDialogOpen, setDeliveryLocationDialogOpen] =
     useState(false);
+  const [fulfillmentChoiceOpen, setFulfillmentChoiceOpen] = useState(false);
   const [deliveryLocationDraft, setDeliveryLocationDraft] =
     useState<DeliveryLocationDraft | null>(null);
   const [isConfirmingDeliveryLocation, setIsConfirmingDeliveryLocation] =
@@ -398,10 +401,23 @@ export const HeroSection = ({
     const legacyMode = getStoredHomeCheckoutTypePreference({
       restaurantId: fulfillmentPreferenceRestaurantId,
     });
-    const requestedMode = scopedPreference?.mode ?? legacyMode;
+    const requestedMode =
+      scopedPreference?.mode ??
+      legacyMode ??
+      (availableModes.length === 1 ? availableModes[0] : undefined);
+
+    if (!requestedMode) {
+      setFulfillmentChoiceOpen(
+        typeof window.matchMedia !== "function" ||
+          window.matchMedia("(min-width: 768px)").matches,
+      );
+      setDeliveryAddressStatus("idle");
+      return;
+    }
 
     if (requestedMode !== "delivery" || !availableModes.includes("delivery")) {
       applyModeChange("pickup");
+      setFulfillmentChoiceOpen(false);
       setDeliveryAddressStatus("idle");
       return;
     }
@@ -422,6 +438,9 @@ export const HeroSection = ({
         );
         setDeliveryAddressStatus("confirmed");
         applyModeChange("delivery", { deliveryLocation });
+      } else if (availableModes.length === 1) {
+        setDeliveryAddressStatus("required");
+        setDeliveryLocationDialogOpen(true);
       } else {
         applyModeChange("pickup");
         setDeliveryAddressStatus("idle");
@@ -446,8 +465,13 @@ export const HeroSection = ({
           if (userId) {
             clearStoredSelectedDeliveryAddressId(userId, selectedAddressScope);
           }
-          applyModeChange("pickup");
-          setDeliveryAddressStatus("idle");
+          if (availableModes.length === 1) {
+            setDeliveryAddressStatus("required");
+            setAddressModalOpen(true);
+          } else {
+            applyModeChange("pickup");
+            setDeliveryAddressStatus("idle");
+          }
           return;
         }
 
@@ -460,8 +484,13 @@ export const HeroSection = ({
         applyModeChange("delivery", confirmed);
       } catch {
         if (addressValidationSequenceRef.current !== validationSequence) return;
-        applyModeChange("pickup");
-        setDeliveryAddressStatus("idle");
+        if (availableModes.length === 1) {
+          setDeliveryAddressStatus("required");
+          setAddressModalOpen(true);
+        } else {
+          applyModeChange("pickup");
+          setDeliveryAddressStatus("idle");
+        }
       } finally {
         if (addressValidationSequenceRef.current === validationSequence) {
           setIsCheckingDeliveryAddresses(false);
@@ -531,6 +560,18 @@ export const HeroSection = ({
 
     setDeliveryAddressStatus("confirmed");
     applyModeChange(nextMode, { deliveryLocation });
+  };
+
+  const handleRequiredFulfillmentChoice = async (
+    nextMode: BranchSearchMode,
+  ) => {
+    await handleModeChange(nextMode);
+    const storedPreference = getStoredHomeFulfillmentPreference(
+      fulfillmentPreferenceScope,
+    );
+    if (nextMode === "pickup" || storedPreference?.mode === "delivery") {
+      setFulfillmentChoiceOpen(false);
+    }
   };
 
   const handleFindNearbyBranches = () => {
@@ -692,6 +733,7 @@ export const HeroSection = ({
       );
       setDeliveryLocationDialogOpen(false);
       setDeliveryLocationDraft(null);
+      setFulfillmentChoiceOpen(false);
       applyModeChange("delivery", { deliveryLocation: confirmedLocation });
       setShowResults(true);
     } finally {
@@ -849,6 +891,13 @@ export const HeroSection = ({
             </div>
           ) : null}
 
+          <FulfillmentChoiceDialog
+            open={fulfillmentChoiceOpen}
+            availableModes={availableModes}
+            busy={isCheckingDeliveryAddresses}
+            onSelect={handleRequiredFulfillmentChoice}
+          />
+
           <AddressModal
             open={addressModalOpen}
             onOpenChange={setAddressModalOpen}
@@ -863,6 +912,7 @@ export const HeroSection = ({
               }
               setDeliveryAddressStatus("confirmed");
               setAddressModalOpen(false);
+              setFulfillmentChoiceOpen(false);
               applyModeChange("delivery", {
                 ...(addressId ? { addressId } : {}),
               });
@@ -898,15 +948,16 @@ export const HeroSection = ({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="space-y-1 text-sm font-medium text-gray-700">
                     <span>{t("street")}</span>
-                    <input
+                    <AddressAutocompleteInput
+                      id="hero-delivery-street"
                       value={deliveryLocationDraft.address.street ?? ""}
-                      onChange={(event) =>
-                        updateDeliveryLocationDraft(
-                          "street",
-                          event.target.value,
-                        )
+                      onChange={(value) =>
+                        updateDeliveryLocationDraft("street", value)
                       }
-                      className="h-11 w-full rounded-xl border border-gray-200 px-3 outline-none focus:border-primary"
+                      onSelect={handleSelectDeliveryLocation}
+                      ariaLabel={t("street")}
+                      autoComplete="section-fulfillment shipping address-line1"
+                      className="h-11 w-full rounded-xl border border-gray-200 pl-11 pr-3 outline-none focus:border-primary"
                     />
                   </label>
                   <label className="space-y-1 text-sm font-medium text-gray-700">

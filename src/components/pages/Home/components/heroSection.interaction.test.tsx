@@ -217,7 +217,31 @@ describe("homepage first delivery-address confirmation", () => {
     sessionStorage.clear();
   });
 
+  it("requires a fulfillment choice on a true first visit and persists pickup", async () => {
+    renderHero();
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "delivery" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "pickup" })).toBeTruthy();
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "pickup" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expectActiveMode("pickupPanelTitle");
+  });
+
   it("stays closed while persistence visibility catches up, then survives remount", async () => {
+    setStoredHomeFulfillmentPreference(
+      { mode: "pickup" },
+      {
+        host: window.location.hostname,
+        restaurantId,
+        branchId: branch.id,
+        customerId: "guest",
+      },
+    );
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
       this: Storage,
       key: string,
@@ -270,6 +294,15 @@ describe("homepage first delivery-address confirmation", () => {
   });
 
   it("does not persist coordinates or Delivery after a manual city edit cannot be resolved", async () => {
+    setStoredHomeFulfillmentPreference(
+      { mode: "pickup" },
+      {
+        host: window.location.hostname,
+        restaurantId,
+        branchId: branch.id,
+        customerId: "guest",
+      },
+    );
     renderHero();
 
     fireEvent.click(screen.getByRole("button", { name: "deliveryPanelTitle" }));
@@ -296,6 +329,15 @@ describe("homepage first delivery-address confirmation", () => {
   });
 
   it("rejects an exact address outside the canonical branch delivery area without persistence", async () => {
+    setStoredHomeFulfillmentPreference(
+      { mode: "pickup" },
+      {
+        host: window.location.hostname,
+        restaurantId,
+        branchId: branch.id,
+        customerId: "guest",
+      },
+    );
     renderHero({
       ...branch,
       address: { lat: 52.52, lng: 13.405 },
@@ -444,9 +486,11 @@ describe("homepage first delivery-address confirmation", () => {
 
     renderHero();
     await expectActiveMode("pickupPanelTitle");
-    expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "deliveryPanelTitle" }));
-    expect(await screen.findByRole("dialog")).not.toBeNull();
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "delivery" }),
+    );
+    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(2));
   });
 
   it("does not leak an authenticated address into the guest scope after logout", async () => {
@@ -471,6 +515,6 @@ describe("homepage first delivery-address confirmation", () => {
     };
     view.rerender(<HeroSection restaurantId={restaurantId} branch={branch} />);
     await expectActiveMode("pickupPanelTitle");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("dialog")).not.toBeNull();
   });
 });

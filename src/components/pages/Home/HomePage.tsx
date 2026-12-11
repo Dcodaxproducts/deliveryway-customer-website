@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
@@ -18,6 +18,7 @@ import { PromotionalItemsSection } from "@/components/pages/Home/components/Prom
 import { LoyaltyProgramSection } from "@/components/pages/Home/components/LoyaltyProgramSection";
 import { CuisineSection } from "@/components/pages/Cuisines/CuisineSection";
 import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
+import { AddressModal } from "@/components/forms/AddressModal";
 
 import { DEFAULT_BRANDING } from "@/config/default-branding";
 import { useAuth } from "@/hooks/useAuth";
@@ -60,6 +61,7 @@ import {
   getStoredSelectedDeliveryAddressId,
   isConfirmedGuestDeliveryLocation,
   setStoredDeliveryLocation,
+  setStoredSelectedDeliveryAddressId,
   type StoredDeliveryLocation,
 } from "@/lib/delivery-location";
 
@@ -189,6 +191,7 @@ const HomePage = () => {
   } = useAuth();
   const { context: domainContext, loading: domainLoading } = useDomainContext();
   const { locale } = useAppLocale();
+  const [mobileAddressModalOpen, setMobileAddressModalOpen] = useState(false);
   const { branding: fallbackBranding } = useBranding();
 
   const restaurantId = useMemo(
@@ -253,9 +256,9 @@ const HomePage = () => {
     }),
     [branchId, normalizedBranch?.id, restaurantId, user],
   );
-  const checkoutType =
-    getStoredHomeFulfillmentPreference(fulfillmentPreferenceScope)?.mode ??
-    "pickup";
+  const storedFulfillmentPreference =
+    getStoredHomeFulfillmentPreference(fulfillmentPreferenceScope);
+  const checkoutType = storedFulfillmentPreference?.mode ?? "pickup";
   const availableCheckoutTypes = useMemo(
     () => {
       const hasOrderTypeRules = Boolean(
@@ -289,10 +292,14 @@ const HomePage = () => {
             restaurantId,
             branchId: normalizedBranch?.id ?? branchId,
           });
+          if (!addressId) {
+            setMobileAddressModalOpen(true);
+            return "external" as const;
+          }
           setStoredHomeFulfillmentPreference(
             {
               mode: "delivery",
-              ...(addressId ? { addressId } : {}),
+              addressId,
             },
             fulfillmentPreferenceScope,
           );
@@ -338,6 +345,22 @@ const HomePage = () => {
       user,
     ],
   );
+  useEffect(() => {
+    if (
+      storedFulfillmentPreference ||
+      availableCheckoutTypes.length !== 1 ||
+      availableCheckoutTypes[0] !== "pickup"
+    ) {
+      return;
+    }
+
+    handleMobileCheckoutTypeChange("pickup");
+  }, [
+    availableCheckoutTypes,
+    handleMobileCheckoutTypeChange,
+    storedFulfillmentPreference,
+  ]);
+
   const landingPopup = homeData?.landingPopup ?? null;
   const heroTitle =
     homeData?.restaurant?.name ?? branding.restaurantName ?? t("defaultTitle");
@@ -470,6 +493,22 @@ const HomePage = () => {
     <div>
       <BranchOpeningHoursPopup popup={landingPopup} branch={resolvedBranch} />
 
+      <AddressModal
+        open={mobileAddressModalOpen}
+        onOpenChange={setMobileAddressModalOpen}
+        onSuccess={(address) => {
+          const addressId = address?.id ? String(address.id) : "";
+          if (!addressId || !user?.id) return;
+          setStoredSelectedDeliveryAddressId(user.id, addressId, {
+            hostname: fulfillmentPreferenceScope.host,
+            restaurantId,
+            branchId: normalizedBranch?.id ?? branchId,
+          });
+          setMobileAddressModalOpen(false);
+          handleMobileCheckoutTypeChange("delivery");
+        }}
+      />
+
       <MobileHomeExperience
         restaurantName={heroTitle}
         tagline={heroTagline}
@@ -496,6 +535,11 @@ const HomePage = () => {
         checkoutType={checkoutType}
         availableCheckoutTypes={availableCheckoutTypes}
         onCheckoutTypeChange={handleMobileCheckoutTypeChange}
+        requiresFulfillmentChoice={
+          !storedFulfillmentPreference &&
+          (availableCheckoutTypes.length > 1 ||
+            availableCheckoutTypes[0] === "delivery")
+        }
       />
 
       <div className="md:hidden">

@@ -168,6 +168,15 @@
     "addNameLater": "Sie können Ihren Namen später jederzeit hinzufügen"
   },
   "home": {
+    "fulfillmentChoice": {
+      "eyebrow": "Bevor Sie starten",
+      "title": "Wie möchten Sie bestellen?",
+      "description": "Wählen Sie Lieferung oder Abholung, damit wir Verfügbarkeit und Preise passend anzeigen können.",
+      "delivery": "Lieferung",
+      "deliveryDescription": "Geben Sie eine lieferfähige Adresse ein, bevor die Lieferung aktiviert wird.",
+      "pickup": "Abholung",
+      "pickupDescription": "Holen Sie Ihre Bestellung direkt in dieser Filiale ab."
+    },
     "hero": {
       "defaultTitle": "Haben Sie Hunger?",
       "defaultTagline": "Gutes Essen, gute Laune",
