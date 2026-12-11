@@ -27,6 +27,7 @@ import { useAuthContext } from "@/hooks/useAuth";
 import { useDomainContext } from "@/hooks/useDomainContext";
 import { getAuthErrorMessage } from "@/lib/auth";
 import { getStoredGroupOrderCode } from "@/lib/group-order";
+import { normalizeCustomerName, splitCustomerName } from "@/lib/customer-name";
 import { roboto } from "@/lib/fonts";
 import {
   googleLoginCustomer,
@@ -91,16 +92,6 @@ const loadGoogleIdentityScript = () =>
 
 const getGroupOrderCode = () => getStoredGroupOrderCode();
 
-const splitGuestName = (value: string) => {
-  const parts = value.trim().split(/\s+/).filter(Boolean);
-  const [firstName = "Guest", ...lastNameParts] = parts;
-
-  return {
-    firstName,
-    lastName: lastNameParts.join(" "),
-  };
-};
-
 const useAuthValidationMessages = (): AuthValidationMessages => {
   const t = useTranslations("validation");
 
@@ -112,6 +103,8 @@ const useAuthValidationMessages = (): AuthValidationMessages => {
       firstNameRequired: t("firstNameRequired"),
       lastNameRequired: t("lastNameRequired"),
       nameRequired: t("nameRequired"),
+      nameInvalid: t("nameInvalid"),
+      nameTooLong: t("nameTooLong"),
       phoneRequired: t("phoneRequired"),
       confirmPasswordRequired: t("confirmPasswordRequired"),
       acceptTermsRequired: t("acceptTermsRequired"),
@@ -210,7 +203,7 @@ export function LoginForm() {
       setIsLoading(true);
 
       const data = await guestLoginCustomer({
-        ...splitGuestName(values.name ?? ""),
+        ...splitCustomerName(normalizeCustomerName(values.name ?? "") || "Guest"),
         restaurantId,
       });
 

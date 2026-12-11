@@ -3,8 +3,21 @@ export type CustomerNameParts = {
   lastName: string;
 };
 
+export const CUSTOMER_NAME_MAX_LENGTH = 100;
+export type CustomerNameValidationError = "required" | "invalid" | "tooLong";
+
 export const normalizeCustomerName = (value: string) =>
   value.trim().replace(/\s+/gu, " ");
+
+export const getCustomerNameValidationError = (
+  value: string,
+): CustomerNameValidationError | null => {
+  const normalized = normalizeCustomerName(value);
+  if (!normalized) return "required";
+  if (Array.from(normalized).length > CUSTOMER_NAME_MAX_LENGTH) return "tooLong";
+  if (!/\p{L}/u.test(normalized)) return "invalid";
+  return null;
+};
 
 export const joinCustomerName = (
   firstName: string | null | undefined,

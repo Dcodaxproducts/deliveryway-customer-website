@@ -39,6 +39,7 @@ import { useTranslations } from "next-intl";
 import { GiftCardPurchaseCard } from "@/components/pages/Profile/components/GiftCardPurchaseCard";
 import { GiftCardRedeemCard } from "@/components/pages/Profile/components/GiftCardRedeemCard";
 import { LoyaltyProgramCard } from "@/components/pages/Profile/components/LoyaltyProgramCard";
+import { CustomerNameField } from "./CustomerNameField";
 
 export function ProfileForm() {
   const t = useTranslations("profile");
@@ -60,6 +61,8 @@ export function ProfileForm() {
     () =>
       createProfileSchema({
         nameRequired: validationT("profileNameRequired"),
+        nameInvalid: validationT("profileNameInvalid"),
+        nameTooLong: validationT("profileNameTooLong"),
         avatarUrlInvalid: validationT("avatarUrlInvalid"),
       }),
     [validationT]
@@ -323,22 +326,13 @@ export function ProfileForm() {
 
             <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
             <div className="grid md:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="name" className="sr-only">{t("name")}</label>
-                <Input
+              <CustomerNameField
                   id="name"
+                  label={t("name")}
                   placeholder={t("name")}
-                  autoComplete="name"
-                  aria-invalid={Boolean(form.formState.errors.name)}
-                  aria-describedby={form.formState.errors.name ? "profile-name-error" : undefined}
+                  error={form.formState.errors.name?.message}
                   {...form.register("name")}
-                />
-                {form.formState.errors.name ? (
-                  <p id="profile-name-error" className="mt-1 text-sm text-red-600" role="alert">
-                    {form.formState.errors.name.message}
-                  </p>
-                ) : null}
-              </div>
+              />
 
               <Input
                 id="phone"

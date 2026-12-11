@@ -30,6 +30,7 @@ import {
   type SignupFormValues,
 } from "@/validations/auth";
 import { splitCustomerName } from "@/lib/customer-name";
+import { CustomerNameField } from "./CustomerNameField";
 
 const useAuthValidationMessages = (): AuthValidationMessages => {
   const t = useTranslations("validation");
@@ -40,6 +41,8 @@ const useAuthValidationMessages = (): AuthValidationMessages => {
       emailInvalid: t("emailInvalid"),
       passwordRequired: t("passwordRequired"),
       nameRequired: t("nameRequired"),
+      nameInvalid: t("nameInvalid"),
+      nameTooLong: t("nameTooLong"),
       phoneRequired: t("phoneRequired"),
       confirmPasswordRequired: t("confirmPasswordRequired"),
       acceptTermsRequired: t("acceptTermsRequired"),
@@ -209,23 +212,14 @@ export function SignUpForm() {
           className="space-y-4 my-6"
           noValidate
         >
-          <div>
-            <label htmlFor="name" className="sr-only">{t("name")}</label>
-            <Input
+          <CustomerNameField
               id="name"
+              label={t("name")}
               placeholder={t("name")}
-              autoComplete="name"
               required
-              aria-invalid={Boolean(form.formState.errors.name)}
-              aria-describedby={form.formState.errors.name ? "name-error" : undefined}
+              error={form.formState.errors.name?.message}
               {...form.register("name")}
-            />
-            {form.formState.errors.name ? (
-              <p id="name-error" className="mt-1 text-sm text-red-600" role="alert">
-                {form.formState.errors.name.message}
-              </p>
-            ) : null}
-          </div>
+          />
 
           {/* Email */}
           <Input

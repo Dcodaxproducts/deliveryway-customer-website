@@ -37,6 +37,8 @@ describe("profileSchema", () => {
   it("uses translated messages from the profile schema factory", () => {
     const schema = createProfileSchema({
       nameRequired: "Name translated",
+      nameInvalid: "Invalid translated",
+      nameTooLong: "Too long translated",
       avatarUrlInvalid: "Avatar translated",
     });
 

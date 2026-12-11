@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { joinCustomerName, normalizeCustomerName, splitCustomerName } from "./customer-name";
+import { getCustomerNameValidationError, joinCustomerName, normalizeCustomerName, splitCustomerName } from "./customer-name";
 
 describe("customer name adapter", () => {
   it.each([
@@ -15,5 +15,17 @@ describe("customer name adapter", () => {
   it("joins existing saved first and last names for one-field prefill", () => {
     expect(joinCustomerName("  Ada ", " King   Lovelace ")).toBe("Ada King Lovelace");
     expect(normalizeCustomerName("  Prince  ")).toBe("Prince");
+  });
+
+  it("accepts one-token ASCII and Unicode names at the length boundary", () => {
+    expect(getCustomerNameValidationError("Prince")).toBeNull();
+    expect(getCustomerNameValidationError("李")).toBeNull();
+    expect(getCustomerNameValidationError("A".repeat(100))).toBeNull();
+  });
+
+  it("rejects whitespace-only, non-letter, and overlong names", () => {
+    expect(getCustomerNameValidationError(" \t\n ")).toBe("required");
+    expect(getCustomerNameValidationError("123 --")).toBe("invalid");
+    expect(getCustomerNameValidationError("A".repeat(101))).toBe("tooLong");
   });
 });

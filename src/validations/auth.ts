@@ -1,10 +1,13 @@
 import { z } from "zod";
+import { getCustomerNameValidationError } from "@/lib/customer-name";
 
 export type AuthValidationMessages = {
   emailRequired: string;
   emailInvalid: string;
   passwordRequired: string;
   nameRequired: string;
+  nameInvalid: string;
+  nameTooLong: string;
   phoneRequired: string;
   guestNameRequired?: string;
   confirmPasswordRequired: string;
@@ -19,6 +22,8 @@ export const defaultEnglishValidationMessages: AuthValidationMessages = {
   emailInvalid: "Please enter a valid email",
   passwordRequired: "Please enter your password",
   nameRequired: "Please enter your name",
+  nameInvalid: "Please enter a valid name",
+  nameTooLong: "Name must be 100 characters or fewer",
   phoneRequired: "Please enter phone",
   guestNameRequired: "Please enter your name",
   confirmPasswordRequired: "Please confirm your password",
@@ -29,6 +34,20 @@ export const defaultEnglishValidationMessages: AuthValidationMessages = {
 };
 
 const requiredString = (message: string) => z.string().trim().min(1, message);
+
+const customerName = (messages: AuthValidationMessages) =>
+  z.string().superRefine((value, context) => {
+    const error = getCustomerNameValidationError(value);
+    if (!error) return;
+    context.addIssue({
+      code: "custom",
+      message: error === "required"
+        ? messages.nameRequired
+        : error === "tooLong"
+          ? messages.nameTooLong
+          : messages.nameInvalid,
+    });
+  });
 
 export const createLoginSchema = (messages: AuthValidationMessages) =>
   z.object({
@@ -44,7 +63,7 @@ export const createGuestLoginSchema = () =>
 export const createSignupSchema = (messages: AuthValidationMessages) =>
   z
     .object({
-      name: requiredString(messages.nameRequired),
+      name: customerName(messages),
       email: requiredString(messages.emailRequired).email(messages.emailInvalid),
       phone: z.string().trim(),
       password: requiredString(messages.passwordRequired),

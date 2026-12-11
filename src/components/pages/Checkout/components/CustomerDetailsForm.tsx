@@ -217,7 +217,7 @@ const CustomerDetailsForm = ({
               }
               placeholder={t("namePlaceholder")}
               autoComplete="section-customer name"
-              minLength={2}
+              minLength={1}
               maxLength={100}
               required
               aria-invalid={Boolean(contactErrors.name)}

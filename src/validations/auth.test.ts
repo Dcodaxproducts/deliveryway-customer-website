@@ -61,6 +61,22 @@ describe("auth validation schemas", () => {
     expect(signupSchema.safeParse(validSignup).success).toBe(true);
   });
 
+  it.each(["Prince", "李", "A".repeat(100)])(
+    "accepts one-token signup name %j",
+    (name) => {
+      expect(signupSchema.safeParse({ ...validSignup, name }).success).toBe(true);
+    },
+  );
+
+  it.each(["   ", "123 --", "A".repeat(101)])(
+    "rejects invalid signup name %j",
+    (name) => {
+      const result = signupSchema.safeParse({ ...validSignup, name });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual(["name"]);
+    },
+  );
+
   it("validates forgot and reset password required fields", () => {
     expect(forgotPasswordSchema.safeParse({ email: "" }).success).toBe(false);
     expect(resetPasswordSchema.safeParse({ email: "", otp: "", newPassword: "" }).success).toBe(false);

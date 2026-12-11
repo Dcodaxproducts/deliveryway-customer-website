@@ -1,5 +1,5 @@
 import type { AuthUser } from "@/types/auth";
-import { joinCustomerName, normalizeCustomerName, splitCustomerName } from "@/lib/customer-name";
+import { getCustomerNameValidationError, joinCustomerName, normalizeCustomerName, splitCustomerName } from "@/lib/customer-name";
 
 export type GuestContactValues = {
   name: string;
@@ -132,8 +132,8 @@ export const getGuestContactErrors = (
   const phoneDigits = phone.replace(/\D/g, "");
   const errors: GuestContactErrors = {};
 
-  if (!name) errors.name = "required";
-  else if (!/\p{L}/u.test(name)) errors.name = "invalid";
+  const nameError = getCustomerNameValidationError(name);
+  if (nameError) errors.name = nameError === "required" ? "required" : "invalid";
 
   if (!phone) errors.phone = "required";
   else if (
