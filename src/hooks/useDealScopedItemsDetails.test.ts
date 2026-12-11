@@ -1,112 +1,42 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
 
-const mocks = vi.hoisted(() => ({
-  fetchMenuItemDetailsByIds: vi.fn(),
-  useQuery: vi.fn(),
-}));
+import React from "react";
+import { cleanup, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("react", () => ({
-  useMemo: (factory: () => unknown) => factory(),
-}));
-
-vi.mock("@tanstack/react-query", () => ({
-  useQuery: mocks.useQuery,
-}));
-
-vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({
-    token: "customer-token",
-    restaurantId: "auth-restaurant",
-    user: {
-      branchId: "auth-branch",
-    },
-  }),
-}));
-
-vi.mock("@/services/items", () => ({
-  fetchMenuItemDetailsByIds: mocks.fetchMenuItemDetailsByIds,
-}));
+const fetchMenuItemDetailsByIds = vi.fn();
+vi.mock("@/services/items", () => ({ fetchMenuItemDetailsByIds }));
 
 import { useDealScopedItemsDetails } from "./useDealScopedItemsDetails";
-import { getModifierPriceForVariation } from "@/components/pages/Items/utils/modifier-pricing";
 
 describe("useDealScopedItemsDetails", () => {
-  beforeEach(() => {
-    mocks.fetchMenuItemDetailsByIds.mockReset();
-    mocks.fetchMenuItemDetailsByIds.mockResolvedValue({});
-    mocks.useQuery.mockReset();
-    mocks.useQuery.mockImplementation((options) => options);
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
   });
 
-  it("uses the storefront deal context when loading selectable item options", async () => {
-    mocks.fetchMenuItemDetailsByIds.mockResolvedValue({
-      "pizza-id": {
-        id: "pizza-id",
-        name: "Pizza Tuna",
-        category: {
-          id: "pizza-category",
-          name: "Pizza",
-        },
-        modifierPriceOverrides: [
-          {
-            modifierId: "extra-cheese",
-            priceDelta: "0",
-            modifier: {
-              id: "extra-cheese",
-              name: "Extra cheese",
-              priceDelta: "1.55",
-            },
-          },
-        ],
-      },
-    });
-
-    useDealScopedItemsDetails({
-      itemIds: ["pizza-id"],
-      items: [{ id: "pizza-id", name: "Pizza Tuna" }],
-      restaurantId: "deal-restaurant",
-      branchId: "storefront-branch",
-      enabled: true,
-    });
-
-    const queryOptions = mocks.useQuery.mock.calls.at(-1)?.[0] as
-      | { queryFn: () => Promise<unknown> }
-      | undefined;
-
-    expect(queryOptions).toBeDefined();
-    const details = await queryOptions?.queryFn();
-
-    expect(details).toEqual({
-      "pizza-id": expect.objectContaining({
-        category: {
-          id: "pizza-category",
-          name: "Pizza",
-        },
-        modifierPriceOverrides: [
-          expect.objectContaining({
-            modifierId: "extra-cheese",
-            priceDelta: "0",
-          }),
-        ],
+  it("reuses the bounded canonical deals payload without item-detail requests", () => {
+    const items = [
+      { id: "pizza-id", name: "Pizza", variations: [{ id: "large" }] },
+      { id: "drink-id", name: "Drink" },
+    ];
+    const { result } = renderHook(() =>
+      useDealScopedItemsDetails({
+        itemIds: ["pizza-id", "pizza-id", "drink-id"],
+        items,
+        restaurantId: "restaurant-1",
+        branchId: "branch-1",
+        enabled: true,
       }),
-    });
-    const item = (details as Record<string, unknown>)["pizza-id"];
+    );
 
-    expect(
-      getModifierPriceForVariation({
-        item: item as Parameters<typeof getModifierPriceForVariation>[0]["item"],
-        modifierId: "extra-cheese",
-      }),
-    ).toBe(1.55);
-
-    expect(mocks.fetchMenuItemDetailsByIds).toHaveBeenCalledWith({
-      itemIds: ["pizza-id"],
-      itemSearchTermsById: {
-        "pizza-id": ["Pizza Tuna"],
-      },
-      restaurantId: "deal-restaurant",
-      branchId: "storefront-branch",
-      token: "customer-token",
-    });
+    expect(fetchMenuItemDetailsByIds).not.toHaveBeenCalled();
+    expect(Object.keys(result.current.detailsById)).toEqual([
+      "pizza-id",
+      "drink-id",
+    ]);
+    expect(result.current.detailsById["pizza-id"].variations).toEqual([
+      { id: "large" },
+    ]);
   });
 });

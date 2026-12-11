@@ -189,11 +189,10 @@ const getSelectedDeliveryAddressStorageKey = (
 export const getStoredSelectedDeliveryAddressId = (
   userId: string,
   scope?: SelectedDeliveryAddressScope,
-) =>
-  safeGetLocalStorageItem(getSelectedDeliveryAddressStorageKey(userId, scope)) ??
-  (scope
-    ? safeGetLocalStorageItem(getSelectedDeliveryAddressStorageKey(userId))
-    : null);
+) => safeGetLocalStorageItem(getSelectedDeliveryAddressStorageKey(userId, scope));
+
+export const getLegacyStoredSelectedDeliveryAddressId = (userId: string) =>
+  safeGetLocalStorageItem(getSelectedDeliveryAddressStorageKey(userId));
 
 export const clearStoredSelectedDeliveryAddressId = (
   userId: string,

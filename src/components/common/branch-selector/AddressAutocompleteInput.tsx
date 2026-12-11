@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { parseAddressDetails } from "@/components/common/branch-selector/AddressLocationPicker";
+import { AddressAutocompleteRequestGuard } from "@/components/common/branch-selector/address-autocomplete-request-guard";
 import { useGoogleMaps } from "@/hooks/useGoogleMaps";
 import type {
   GoogleAddressDetails,
@@ -47,29 +48,48 @@ export function AddressAutocompleteInput({
   const { googleMaps, isReady } = useGoogleMaps();
   const listboxId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const requestSequenceRef = useRef(0);
+  const requestGuardRef = useRef(new AddressAutocompleteRequestGuard());
+  const lastValueRef = useRef(value);
+  const pendingSelectionValueRef = useRef<string | null>(null);
   const [predictions, setPredictions] = useState<GooglePlacePrediction[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   useEffect(() => {
+    if (value !== lastValueRef.current) {
+      if (pendingSelectionValueRef.current === value) {
+        pendingSelectionValueRef.current = null;
+      } else {
+        requestGuardRef.current.recordManualEdit();
+      }
+      lastValueRef.current = value;
+    }
+
     const query = value.trim();
-    if (!isReady || !googleMaps || !open || query.length < MIN_QUERY_LENGTH) {
+    if (!isReady || !googleMaps || query.length < MIN_QUERY_LENGTH) {
+      requestGuardRef.current.invalidateAll();
       setPredictions([]);
+      setActiveIndex(-1);
+      setLoading(false);
+      return;
+    }
+    if (!open) {
+      requestGuardRef.current.invalidatePredictions();
+      setPredictions([]);
+      setActiveIndex(-1);
       setLoading(false);
       return;
     }
 
-    const sequence = requestSequenceRef.current + 1;
-    requestSequenceRef.current = sequence;
+    const sequence = requestGuardRef.current.beginPredictions();
     const timer = window.setTimeout(() => {
       setLoading(true);
       const service = new googleMaps.maps.places.AutocompleteService();
       service.getPlacePredictions(
         { input: query, types: ["geocode"] },
         (results, status) => {
-          if (requestSequenceRef.current !== sequence) return;
+          if (!requestGuardRef.current.isLatestPredictions(sequence)) return;
           setLoading(false);
           setActiveIndex(-1);
           setPredictions(
@@ -81,13 +101,22 @@ export function AddressAutocompleteInput({
       );
     }, DEBOUNCE_MS);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      if (requestGuardRef.current.isLatestPredictions(sequence)) {
+        requestGuardRef.current.invalidatePredictions();
+      }
+    };
   }, [googleMaps, isReady, open, value]);
 
   useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => {
       if (event.target instanceof Node && !rootRef.current?.contains(event.target)) {
+        requestGuardRef.current.invalidateAll();
+        setPredictions([]);
+        setActiveIndex(-1);
+        setLoading(false);
         setOpen(false);
       }
     };
@@ -95,10 +124,18 @@ export function AddressAutocompleteInput({
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
 
+  useEffect(() => () => {
+    requestGuardRef.current.invalidateAll();
+  }, []);
+
   const selectPrediction = (prediction: GooglePlacePrediction) => {
     if (!googleMaps) return;
+    requestGuardRef.current.invalidatePredictions();
     setOpen(false);
     setPredictions([]);
+    setActiveIndex(-1);
+    const detailsToken = requestGuardRef.current.beginDetails();
+    pendingSelectionValueRef.current = prediction.description;
     onChange(prediction.description);
     const service = new googleMaps.maps.places.PlacesService(
       document.createElement("div"),
@@ -109,6 +146,11 @@ export function AddressAutocompleteInput({
         fields: ["address_components", "formatted_address", "geometry"],
       },
       (place, status) => {
+        if (
+          !requestGuardRef.current.isLatestDetails(detailsToken)
+        ) {
+          return;
+        }
         const location = place?.geometry?.location;
         if (
           status !== googleMaps.maps.places.PlacesServiceStatus.OK ||
@@ -134,12 +176,18 @@ export function AddressAutocompleteInput({
         name={name}
         value={value}
         onChange={(event) => {
+          requestGuardRef.current.recordManualEdit();
           onChange(event.target.value);
+          setActiveIndex(-1);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
+            requestGuardRef.current.invalidateAll();
+            setPredictions([]);
+            setActiveIndex(-1);
+            setLoading(false);
             setOpen(false);
           } else if (event.key === "ArrowDown" && predictions.length > 0) {
             event.preventDefault();

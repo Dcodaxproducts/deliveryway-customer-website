@@ -246,6 +246,21 @@ describe("delivery location storage", () => {
     expect(resolveConfirmedSavedDeliveryAddressId({ addresses: [{ ...addresses[0], id: "address-1" }, { ...addresses[0], id: "address-2" }], storedAddressId: null, branch, allowConfirmedPreferenceFallback: true })).toBeNull();
   });
 
+  it("never accepts a customer-only legacy address for a scoped storefront", () => {
+    storage.set(
+      "deliveryway:selected-delivery-address:customer-1",
+      "legacy-address",
+    );
+
+    expect(
+      getStoredSelectedDeliveryAddressId("customer-1", {
+        hostname: "restaurant.example",
+        restaurantId: "restaurant-1",
+        branchId: "branch-2",
+      }),
+    ).toBeNull();
+  });
+
   it("stores the selected address under hostname, restaurant, and branch scope", () => {
     const scope = { hostname: "american-corner.de", restaurantId: "restaurant-1", branchId: "branch-1" };
     setStoredSelectedDeliveryAddressId("customer-1", "address-1", scope);

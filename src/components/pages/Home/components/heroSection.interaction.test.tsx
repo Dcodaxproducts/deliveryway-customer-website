@@ -217,21 +217,6 @@ describe("homepage first delivery-address confirmation", () => {
     sessionStorage.clear();
   });
 
-  it("requires a fulfillment choice on a true first visit and persists pickup", async () => {
-    renderHero();
-
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: "delivery" })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "pickup" })).toBeTruthy();
-
-    fireEvent.keyDown(dialog, { key: "Escape" });
-    expect(screen.getByRole("dialog")).toBeTruthy();
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "pickup" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await expectActiveMode("pickupPanelTitle");
-  });
-
   it("stays closed while persistence visibility catches up, then survives remount", async () => {
     setStoredHomeFulfillmentPreference(
       { mode: "pickup" },
@@ -366,7 +351,15 @@ describe("homepage first delivery-address confirmation", () => {
       "deliveryway:last-user-location",
       JSON.stringify(storedLocation),
     );
-    setStoredHomeCheckoutTypePreference("pickup", { restaurantId });
+    setStoredHomeFulfillmentPreference(
+      { mode: "pickup" },
+      {
+        host: window.location.hostname,
+        restaurantId,
+        branchId: branch.id,
+        customerId: "guest",
+      },
+    );
 
     const firstMount = renderHero();
     await expectActiveMode("pickupPanelTitle");
@@ -377,13 +370,22 @@ describe("homepage first delivery-address confirmation", () => {
   });
 
   it("downgrades stale delivery silently and prompts only after explicit Delivery", async () => {
-    setStoredHomeCheckoutTypePreference("delivery", { restaurantId });
+    const incompleteLocation = {
+      ...storedLocation,
+      address: { street: "Katernberger Straße", city: "Essen" },
+    };
+    setStoredHomeFulfillmentPreference(
+      { mode: "delivery", deliveryLocation: incompleteLocation },
+      {
+        host: window.location.hostname,
+        restaurantId,
+        branchId: branch.id,
+        customerId: "guest",
+      },
+    );
     localStorage.setItem(
       "deliveryway:last-user-location",
-      JSON.stringify({
-        ...storedLocation,
-        address: { street: "Katernberger Straße", city: "Essen" },
-      }),
+      JSON.stringify(incompleteLocation),
     );
 
     renderHero();
@@ -485,12 +487,15 @@ describe("homepage first delivery-address confirmation", () => {
     );
 
     renderHero();
-    await expectActiveMode("pickupPanelTitle");
-    expect(screen.queryByRole("dialog")).not.toBeNull();
-    fireEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "delivery" }),
-    );
-    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(2));
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "pickupPanelTitle" }).className,
+      ).not.toContain("bg-primary");
+      expect(
+        screen.getByRole("button", { name: "deliveryPanelTitle" }).className,
+      ).not.toContain("bg-primary");
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("does not leak an authenticated address into the guest scope after logout", async () => {
@@ -514,7 +519,11 @@ describe("homepage first delivery-address confirmation", () => {
       token: null, loading: false, setUser: vi.fn(),
     };
     view.rerender(<HeroSection restaurantId={restaurantId} branch={branch} />);
-    await expectActiveMode("pickupPanelTitle");
-    expect(screen.queryByRole("dialog")).not.toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "pickupPanelTitle" }).className,
+      ).not.toContain("bg-primary"),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

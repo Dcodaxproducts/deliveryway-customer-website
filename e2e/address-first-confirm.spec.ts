@@ -7,6 +7,8 @@ const MODE_KEY =
   "deliveryway.home.checkoutType.v1:american-corner.de:cmrt14mh8000907pdvayjjgst";
 const GUEST_FULFILLMENT_KEY =
   `deliveryway.home.fulfillment.v2:american-corner.de:${RESTAURANT_ID}:${BRANCH_ID}:guest`;
+const AUTH_FULFILLMENT_KEY =
+  `deliveryway.home.fulfillment.v2:american-corner.de:${RESTAURANT_ID}:${BRANCH_ID}:customer-address-e2e`;
 let productionHomeJson = "";
 const address = {
   street: "Katernberger Straße",
@@ -313,13 +315,18 @@ const disableDelivery = (value: unknown): unknown => {
 test("authenticated selected saved address stays confirmed across two reloads", async ({ page }) => {
   await mockAuthenticatedAddressBook(page, [savedAddress]);
   await page.addInitScript(
-    ({ modeKey, locationKey, scopeKey, location }) => {
+    ({ modeKey, fulfillmentKey, locationKey, scopeKey, location }) => {
       localStorage.setItem(modeKey, "delivery");
+      localStorage.setItem(
+        fulfillmentKey,
+        JSON.stringify({ mode: "delivery", addressId: "saved-address-1" }),
+      );
       localStorage.setItem(locationKey, JSON.stringify(location));
       localStorage.setItem(scopeKey, "saved-address-1");
     },
     {
       modeKey: MODE_KEY,
+      fulfillmentKey: AUTH_FULFILLMENT_KEY,
       locationKey: DELIVERY_LOCATION_KEY,
       scopeKey: selectedAddressScopeKey,
       location: storedAddress,
@@ -354,6 +361,36 @@ test("authenticated selected saved address stays confirmed across two reloads", 
   ).toBeVisible();
 });
 
+test("first visit requires fulfillment when the hero banner is disabled", async ({ page }) => {
+  const payload = JSON.parse(productionHomeJson) as Record<string, unknown>;
+  const disableHero = (value: unknown): void => {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) {
+      value.forEach(disableHero);
+      return;
+    }
+    const record = value as Record<string, unknown>;
+    if (Object.prototype.hasOwnProperty.call(record, "showHeroBanner")) {
+      record.showHeroBanner = false;
+    }
+    Object.values(record).forEach(disableHero);
+  };
+  disableHero(payload);
+  await page.route("**/customer-app/home**", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(payload) });
+  });
+
+  await page.goto("/");
+  await dismissAvailabilityPopup(page);
+
+  const choice = page
+    .locator('[role="dialog"][data-state="open"]')
+    .filter({ hasText: /Wie möchten Sie bestellen|How would you like your order/i });
+  await expect(choice).toBeVisible();
+  await expect(choice.getByRole("button", { name: /Lieferung|Delivery/i })).toBeVisible();
+  await expect(choice.getByRole("button", { name: /Abholung|Pickup/i })).toBeVisible();
+});
+
 test("clean first visit requires a choice and never reopens after pickup", async ({ page }) => {
   await mockAuthenticatedAddressBook(page, [savedAddress]);
   await page.goto("/");
@@ -385,13 +422,18 @@ test("clean first visit requires a choice and never reopens after pickup", async
 test("stale Delivery reload downgrades silently and prompts only after explicit Delivery", async ({ page }) => {
   await mockAuthenticatedAddressBook(page, [savedAddress]);
   await page.addInitScript(
-    ({ modeKey, locationKey, scopeKey, location }) => {
+    ({ modeKey, fulfillmentKey, locationKey, scopeKey, location }) => {
       localStorage.setItem(modeKey, "delivery");
+      localStorage.setItem(
+        fulfillmentKey,
+        JSON.stringify({ mode: "delivery", addressId: "deleted-address" }),
+      );
       localStorage.setItem(locationKey, JSON.stringify(location));
       localStorage.setItem(scopeKey, "deleted-address");
     },
     {
       modeKey: MODE_KEY,
+      fulfillmentKey: AUTH_FULFILLMENT_KEY,
       locationKey: DELIVERY_LOCATION_KEY,
       scopeKey: selectedAddressScopeKey,
       location: storedAddress,
@@ -479,7 +521,7 @@ test("pickup remains selected after reload", async ({ page }) => {
   ).toEqual({ mode: "pickup" });
 });
 
-test("legacy incomplete delivery reload downgrades to pickup without a modal", async ({ page }) => {
+test("legacy incomplete delivery cannot bypass the scoped first-visit gate", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(
     ({ modeKey, locationKey }) => {
@@ -498,10 +540,11 @@ test("legacy incomplete delivery reload downgrades to pickup without a modal", a
   await page.reload();
   await dismissAvailabilityPopup(page);
 
-  await expectActiveMode(page, /Abholung|Pickup/i);
-  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
-
-  await page.getByRole("button", { name: /Lieferung|Delivery/i }).click();
+  const choice = page
+    .locator('[role="dialog"][data-state="open"]')
+    .filter({ hasText: /Wie möchten Sie bestellen|How would you like your order/i });
+  await expect(choice).toBeVisible();
+  await choice.getByRole("button", { name: /Lieferung|Delivery/i }).click();
   await expect(
     page
       .locator('[role="dialog"][data-state="open"]')
@@ -541,6 +584,55 @@ test("switching to German updates all visible ordering copy atomically", async (
   await expect(page.getByText("Ready to order?", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Live tracking", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Best offers", { exact: true })).toHaveCount(0);
+});
+
+test("menu shows only active deals with one bounded deals request and no item fanout", async ({ page }) => {
+  let dealsRequests = 0;
+  let itemDetailRequests = 0;
+  const activeDeal = {
+    id: "menu-deal-active",
+    title: "Menu Active Deal",
+    status: "ACTIVE",
+    isActive: true,
+    isCurrentlyActive: true,
+    discountType: "FIXED_PRICE",
+    discountValue: 12.5,
+    dealSelectionMode: "FIXED_ITEMS",
+    scopeMenuItems: [{
+      id: "menu-item-1",
+      name: "Deal Burger",
+      basePrice: 15,
+      variations: [],
+      modifierGroups: [],
+      modifiers: [],
+      modifierLinks: [],
+    }],
+    scopeCategories: [],
+  };
+  await page.route("**/api/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/customer-app/deals")) {
+      dealsRequests += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: [activeDeal, { ...activeDeal, id: "menu-deal-inactive", title: "Menu Inactive Deal", isActive: false }],
+        }),
+      });
+      return;
+    }
+    if (/\/customer-app\/items\/[^/]+$/.test(pathname)) {
+      itemDetailRequests += 1;
+    }
+    await route.fallback();
+  });
+
+  await page.goto("/menu");
+  await expect(page.getByText("Menu Active Deal", { exact: true })).toBeVisible();
+  await expect(page.getByText("Menu Inactive Deal", { exact: true })).toHaveCount(0);
+  expect(dealsRequests).toBe(1);
+  expect(itemDetailRequests).toBe(0);
 });
 
 test("deal cart shows one package row and one charged total without component pseudo-prices", async ({ page }) => {
@@ -653,7 +745,13 @@ test("mode preference does not leak across restaurant or domain scopes", async (
   await page.reload();
   await dismissAvailabilityPopup(page);
 
-  await expectActiveMode(page, /Abholung|Pickup/i);
+  const choice = page
+    .locator('[role="dialog"][data-state="open"]')
+    .filter({ hasText: /Wie möchten Sie bestellen|How would you like your order/i });
+  await expect(choice).toBeVisible();
+  await expect(
+    page.locator("main button.bg-primary").filter({ hasText: /Abholung|Pickup|Lieferung|Delivery/i }),
+  ).toHaveCount(0);
 });
 
 test("stored delivery falls back when the restaurant disables delivery", async ({ page }) => {

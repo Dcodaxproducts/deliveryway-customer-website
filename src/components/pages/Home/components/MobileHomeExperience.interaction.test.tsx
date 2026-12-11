@@ -119,7 +119,7 @@ describe("MobileHomeExperience fulfillment selection", () => {
         .getByRole("button", { name: "pickupPanelTitle" })
         .getAttribute("aria-pressed"),
     ).toBe("true");
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("selectDeliveryLocationFirst")).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "select-map-location" }));

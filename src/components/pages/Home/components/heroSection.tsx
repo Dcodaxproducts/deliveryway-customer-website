@@ -20,7 +20,6 @@ import { useCheckout } from "@/hooks/useCheckout";
 import { useUserLocation } from "@/hooks/useUserLocation";
 import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
 import { AddressAutocompleteInput } from "@/components/common/branch-selector/AddressAutocompleteInput";
-import { FulfillmentChoiceDialog } from "@/components/pages/Home/components/FulfillmentChoiceDialog";
 import { AddressModal } from "@/components/forms/AddressModal";
 import {
   Dialog,
@@ -43,7 +42,6 @@ import {
 import {
   checkoutTypeToOrderType,
   clearLegacyHomeCheckoutTypePreference,
-  getStoredHomeCheckoutTypePreference,
   getStoredHomeFulfillmentPreference,
   setStoredCheckoutTypePreference,
   setStoredHomeFulfillmentPreference,
@@ -113,14 +111,13 @@ export const HeroSection = ({
   const branchSearchRef = useRef<HTMLDivElement | null>(null);
   const addressValidationSequenceRef = useRef(0);
   const hydratedFulfillmentScopeRef = useRef<string | null>(null);
-  const [mode, setMode] = useState<BranchSearchMode>("pickup");
+  const [mode, setMode] = useState<BranchSearchMode | null>(null);
   const [showResults, setShowResults] = useState(false);
   const [isCheckingDeliveryAddresses, setIsCheckingDeliveryAddresses] =
     useState(false);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [deliveryLocationDialogOpen, setDeliveryLocationDialogOpen] =
     useState(false);
-  const [fulfillmentChoiceOpen, setFulfillmentChoiceOpen] = useState(false);
   const [deliveryLocationDraft, setDeliveryLocationDraft] =
     useState<DeliveryLocationDraft | null>(null);
   const [isConfirmingDeliveryLocation, setIsConfirmingDeliveryLocation] =
@@ -280,12 +277,6 @@ export const HeroSection = ({
   }, [showResults]);
 
   useEffect(() => {
-    if (availableModes.length > 0 && !availableModes.includes(mode)) {
-      setMode(availableModes[0]);
-    }
-  }, [availableModes, mode]);
-
-  useEffect(() => {
     if (!deliveryLocationDialogOpen || !coordinates || deliveryLocationDraft) {
       return;
     }
@@ -398,26 +389,18 @@ export const HeroSection = ({
     const scopedPreference = getStoredHomeFulfillmentPreference(
       fulfillmentPreferenceScope,
     );
-    const legacyMode = getStoredHomeCheckoutTypePreference({
-      restaurantId: fulfillmentPreferenceRestaurantId,
-    });
     const requestedMode =
       scopedPreference?.mode ??
-      legacyMode ??
       (availableModes.length === 1 ? availableModes[0] : undefined);
 
     if (!requestedMode) {
-      setFulfillmentChoiceOpen(
-        typeof window.matchMedia !== "function" ||
-          window.matchMedia("(min-width: 768px)").matches,
-      );
+      setMode(null);
       setDeliveryAddressStatus("idle");
       return;
     }
 
     if (requestedMode !== "delivery" || !availableModes.includes("delivery")) {
       applyModeChange("pickup");
-      setFulfillmentChoiceOpen(false);
       setDeliveryAddressStatus("idle");
       return;
     }
@@ -562,17 +545,19 @@ export const HeroSection = ({
     applyModeChange(nextMode, { deliveryLocation });
   };
 
-  const handleRequiredFulfillmentChoice = async (
-    nextMode: BranchSearchMode,
-  ) => {
-    await handleModeChange(nextMode);
-    const storedPreference = getStoredHomeFulfillmentPreference(
-      fulfillmentPreferenceScope,
-    );
-    if (nextMode === "pickup" || storedPreference?.mode === "delivery") {
-      setFulfillmentChoiceOpen(false);
-    }
-  };
+  useEffect(() => {
+    const requestDelivery = () => {
+      if (
+        typeof window.matchMedia !== "function" ||
+        window.matchMedia("(min-width: 768px)").matches
+      ) {
+        void handleModeChange("delivery");
+      }
+    };
+    window.addEventListener("deliveryway:request-delivery", requestDelivery);
+    return () =>
+      window.removeEventListener("deliveryway:request-delivery", requestDelivery);
+  });
 
   const handleFindNearbyBranches = () => {
     setShowResults(true);
@@ -733,7 +718,6 @@ export const HeroSection = ({
       );
       setDeliveryLocationDialogOpen(false);
       setDeliveryLocationDraft(null);
-      setFulfillmentChoiceOpen(false);
       applyModeChange("delivery", { deliveryLocation: confirmedLocation });
       setShowResults(true);
     } finally {
@@ -742,7 +726,7 @@ export const HeroSection = ({
   };
 
   const handleSelectBranch = (branch: NearbyBranch) => {
-    const orderType = getOrderType(mode);
+    const orderType = getOrderType(mode ?? "pickup");
 
     persistSelectedBranch(nearbyBranchToBranchRecord(branch), setUser, {
       orderType,
@@ -891,13 +875,6 @@ export const HeroSection = ({
             </div>
           ) : null}
 
-          <FulfillmentChoiceDialog
-            open={fulfillmentChoiceOpen}
-            availableModes={availableModes}
-            busy={isCheckingDeliveryAddresses}
-            onSelect={handleRequiredFulfillmentChoice}
-          />
-
           <AddressModal
             open={addressModalOpen}
             onOpenChange={setAddressModalOpen}
@@ -912,7 +889,6 @@ export const HeroSection = ({
               }
               setDeliveryAddressStatus("confirmed");
               setAddressModalOpen(false);
-              setFulfillmentChoiceOpen(false);
               applyModeChange("delivery", {
                 ...(addressId ? { addressId } : {}),
               });

@@ -69,7 +69,11 @@ type MobileHomeExperienceProps = {
   onCheckoutTypeChange?: (
     checkoutType: CheckoutTypePreference,
     deliveryLocation?: StoredDeliveryLocation,
-  ) => boolean | "external" | void;
+  ) =>
+    | boolean
+    | "external"
+    | void
+    | Promise<boolean | "external" | void>;
   requiresFulfillmentChoice?: boolean;
 };
 
@@ -148,8 +152,8 @@ export function MobileHomeExperience({
   );
   const branchLabel = branch?.name || restaurantName;
   const visibleCategories = categories.slice(0, 10);
-  const handleCheckoutTypeSelect = (option: CheckoutTypePreference) => {
-    const result = onCheckoutTypeChange?.(option);
+  const handleCheckoutTypeSelect = async (option: CheckoutTypePreference) => {
+    const result = await onCheckoutTypeChange?.(option);
     if (result === "external") return false;
     if (result === false) {
       if (option === "delivery") setDeliveryLocationDialogOpen(true);
@@ -160,6 +164,20 @@ export function MobileHomeExperience({
     setFulfillmentChoiceOpen(false);
     return true;
   };
+  useEffect(() => {
+    const requestDelivery = () => {
+      if (
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(max-width: 767px)").matches
+      ) {
+        void handleCheckoutTypeSelect("delivery");
+      }
+    };
+    window.addEventListener("deliveryway:request-delivery", requestDelivery);
+    return () =>
+      window.removeEventListener("deliveryway:request-delivery", requestDelivery);
+  });
+
   const handleSelectDeliveryLocation = (
     coordinates: GoogleLatLngLiteral,
     label?: string,
@@ -338,8 +356,8 @@ export function MobileHomeExperience({
         open={fulfillmentChoiceOpen}
         availableModes={availableCheckoutTypes}
         busy={isConfirmingDeliveryLocation}
-        onSelect={(mode) => {
-          handleCheckoutTypeSelect(mode);
+        onSelect={async (mode) => {
+          await handleCheckoutTypeSelect(mode);
         }}
       />
 

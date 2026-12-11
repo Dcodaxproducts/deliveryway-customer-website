@@ -67,6 +67,24 @@ describe("CustomerDealsSection", () => {
     expect(new Set(deals.map((deal) => deal.id))).toHaveLength(8);
   });
 
+  it("excludes inactive status records while retaining current active deals", () => {
+    const active = { ...makeDeal(1), status: "ACTIVE", isActive: true };
+    const disabled = { ...makeDeal(2), status: "DISABLED" };
+    const inactive = { ...makeDeal(3), isActive: false };
+    const notCurrent = { ...makeDeal(4), isCurrentlyActive: false };
+    const html = renderToStaticMarkup(
+      <CustomerDealsSection
+        deals={[active, disabled, inactive, notCurrent]}
+        currency="EUR"
+      />,
+    );
+
+    expect(html).toContain(active.title);
+    expect(html).not.toContain(disabled.title);
+    expect(html).not.toContain(inactive.title);
+    expect(html).not.toContain(notCurrent.title);
+  });
+
   it("renders the same complete distinct set in the compact mobile layout", () => {
     const deals = Array.from({ length: 7 }, (_, index) => makeDeal(index + 1));
     const html = renderToStaticMarkup(

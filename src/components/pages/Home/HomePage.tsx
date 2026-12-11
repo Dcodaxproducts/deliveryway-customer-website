@@ -14,6 +14,7 @@ import BranchOpeningHoursPopup from "@/components/pages/Home/components/BranchOp
 import { CustomerDealsSection } from "@/components/pages/Home/components/CustomerDealsSection";
 import { GiftCardsSection } from "@/components/pages/Home/components/GiftCardsSection";
 import { MobileHomeExperience } from "@/components/pages/Home/components/MobileHomeExperience";
+import { FulfillmentChoiceDialog } from "@/components/pages/Home/components/FulfillmentChoiceDialog";
 import { PromotionalItemsSection } from "@/components/pages/Home/components/PromotionalItemsSection";
 import { LoyaltyProgramSection } from "@/components/pages/Home/components/LoyaltyProgramSection";
 import { CuisineSection } from "@/components/pages/Cuisines/CuisineSection";
@@ -28,6 +29,7 @@ import { useAppLocale } from "@/hooks/useAppLocale";
 import { useCustomerDeals } from "@/hooks/useCustomerDeals";
 import { useDomainContext } from "@/hooks/useDomainContext";
 import { useHome } from "@/hooks/useHome";
+import { useCheckout } from "@/hooks/useCheckout";
 import {
   useHomeCategories,
   useHomePromotionalItems,
@@ -37,6 +39,7 @@ import { isCustomerAccountUser } from "@/lib/auth";
 import { CART_CHANGED_EVENT } from "@/lib/cart-events";
 import { queryKeys } from "@/config/query-keys";
 import { fetchCustomerCart } from "@/services/cart";
+import { fetchAddresses } from "@/services/profile";
 import {
   branchSupportsDelivery,
   branchSupportsPickup,
@@ -45,6 +48,7 @@ import {
   shouldRequireBranchSelection,
 } from "@/lib/branch-selector";
 import { resolveCustomerCurrency } from "@/lib/money";
+import { resolveHomeFulfillmentGateState } from "@/lib/home-fulfillment-gate";
 import type { CustomerDeal } from "@/types/customer-deals";
 import type { AuthBranch } from "@/types/auth";
 import type { BranchScheduleTimings, BranchSettings } from "@/types/branches";
@@ -60,6 +64,8 @@ import {
   getStoredDeliveryLocation,
   getStoredSelectedDeliveryAddressId,
   isConfirmedGuestDeliveryLocation,
+  resolveConfirmedSavedDeliveryAddressId,
+  savedDeliveryAddressToStoredLocation,
   setStoredDeliveryLocation,
   setStoredSelectedDeliveryAddressId,
   type StoredDeliveryLocation,
@@ -191,7 +197,10 @@ const HomePage = () => {
   } = useAuth();
   const { context: domainContext, loading: domainLoading } = useDomainContext();
   const { locale } = useAppLocale();
+  const { get } = useCheckout(token);
   const [mobileAddressModalOpen, setMobileAddressModalOpen] = useState(false);
+  const [deliveryCapturePending, setDeliveryCapturePending] = useState(false);
+  const [, refreshFulfillmentPreference] = useState(0);
   const { branding: fallbackBranding } = useBranding();
 
   const restaurantId = useMemo(
@@ -258,7 +267,6 @@ const HomePage = () => {
   );
   const storedFulfillmentPreference =
     getStoredHomeFulfillmentPreference(fulfillmentPreferenceScope);
-  const checkoutType = storedFulfillmentPreference?.mode ?? "pickup";
   const availableCheckoutTypes = useMemo(
     () => {
       const hasOrderTypeRules = Boolean(
@@ -280,26 +288,54 @@ const HomePage = () => {
     },
     [normalizedBranch],
   );
+  const fulfillmentGateState = resolveHomeFulfillmentGateState({
+    storedMode: storedFulfillmentPreference?.mode ?? null,
+    availableModes: availableCheckoutTypes,
+  });
+  const checkoutType = fulfillmentGateState.selectedMode;
   const handleMobileCheckoutTypeChange = useCallback(
-    (
+    async (
       nextCheckoutType: CheckoutTypePreference,
       confirmedDeliveryLocation?: StoredDeliveryLocation,
     ) => {
       if (nextCheckoutType === "delivery") {
         if (isCustomerAccountUser(user) && user) {
-          const addressId = getStoredSelectedDeliveryAddressId(user.id, {
+          const selectedAddressScope = {
             hostname: fulfillmentPreferenceScope.host,
             restaurantId,
             branchId: normalizedBranch?.id ?? branchId,
+          };
+          const savedAddresses = await fetchAddresses({ get });
+          const storedAddressId = getStoredSelectedDeliveryAddressId(
+            user.id,
+            selectedAddressScope,
+          );
+          const addressId = resolveConfirmedSavedDeliveryAddressId({
+            addresses: savedAddresses,
+            storedAddressId,
+            branch: normalizedBranch,
           });
-          if (!addressId) {
+          const selectedAddress = savedAddresses.find(
+            (address) => address.id === addressId,
+          );
+          const deliveryLocation = selectedAddress
+            ? savedDeliveryAddressToStoredLocation(selectedAddress)
+            : null;
+          if (!addressId || !deliveryLocation) {
             setMobileAddressModalOpen(true);
             return "external" as const;
           }
+          setStoredSelectedDeliveryAddressId(
+            user.id,
+            addressId,
+            selectedAddressScope,
+          );
+          setStoredDeliveryLocation(deliveryLocation);
           setStoredHomeFulfillmentPreference(
             {
               mode: "delivery",
               addressId,
+              deliveryLocation,
             },
             fulfillmentPreferenceScope,
           );
@@ -328,6 +364,8 @@ const HomePage = () => {
         );
       }
       setStoredCheckoutTypePreference(nextCheckoutType);
+      setDeliveryCapturePending(false);
+      refreshFulfillmentPreference((current) => current + 1);
 
       if (!normalizedBranch) return true;
 
@@ -339,6 +377,7 @@ const HomePage = () => {
     [
       branchId,
       fulfillmentPreferenceScope,
+      get,
       normalizedBranch,
       restaurantId,
       setUser,
@@ -346,19 +385,14 @@ const HomePage = () => {
     ],
   );
   useEffect(() => {
-    if (
-      storedFulfillmentPreference ||
-      availableCheckoutTypes.length !== 1 ||
-      availableCheckoutTypes[0] !== "pickup"
-    ) {
-      return;
-    }
+    if (!fulfillmentGateState.autoResolveMode) return;
 
-    handleMobileCheckoutTypeChange("pickup");
+    void handleMobileCheckoutTypeChange(
+      fulfillmentGateState.autoResolveMode,
+    );
   }, [
-    availableCheckoutTypes,
+    fulfillmentGateState.autoResolveMode,
     handleMobileCheckoutTypeChange,
-    storedFulfillmentPreference,
   ]);
 
   const landingPopup = homeData?.landingPopup ?? null;
@@ -491,6 +525,24 @@ const HomePage = () => {
 
   return (
     <div>
+      <FulfillmentChoiceDialog
+        open={fulfillmentGateState.shouldPrompt && !deliveryCapturePending}
+        availableModes={availableCheckoutTypes}
+        onSelect={async (mode) => {
+          const result = await handleMobileCheckoutTypeChange(mode);
+          if (mode === "delivery" && (result === false || result === "external")) {
+            setDeliveryCapturePending(true);
+            if (result === false) {
+              window.setTimeout(() => {
+                window.dispatchEvent(
+                  new CustomEvent("deliveryway:request-delivery"),
+                );
+              }, 0);
+            }
+          }
+        }}
+      />
+
       <BranchOpeningHoursPopup popup={landingPopup} branch={resolvedBranch} />
 
       <AddressModal
@@ -505,7 +557,7 @@ const HomePage = () => {
             branchId: normalizedBranch?.id ?? branchId,
           });
           setMobileAddressModalOpen(false);
-          handleMobileCheckoutTypeChange("delivery");
+          void handleMobileCheckoutTypeChange("delivery");
         }}
       />
 
@@ -532,14 +584,10 @@ const HomePage = () => {
         branchId={branchId}
         onAddDeal={handleAddDeal}
         currency={currency}
-        checkoutType={checkoutType}
+        checkoutType={checkoutType ?? "pickup"}
         availableCheckoutTypes={availableCheckoutTypes}
         onCheckoutTypeChange={handleMobileCheckoutTypeChange}
-        requiresFulfillmentChoice={
-          !storedFulfillmentPreference &&
-          (availableCheckoutTypes.length > 1 ||
-            availableCheckoutTypes[0] === "delivery")
-        }
+        requiresFulfillmentChoice={false}
       />
 
       <div className="md:hidden">
@@ -560,6 +608,7 @@ const HomePage = () => {
       <div className="hidden md:block">
         {branding.showHeroBanner ? (
           <HeroSection
+            key={`hero-${checkoutType ?? "unselected"}`}
             restaurantId={restaurantId}
             restaurantName={heroTitle}
             tagline={heroTagline}
@@ -582,7 +631,7 @@ const HomePage = () => {
           items={promotionalItemsQuery.data ?? []}
           isLoading={promotionalItemsQuery.isLoading}
           currency={currency}
-          checkoutType={checkoutType}
+          checkoutType={checkoutType ?? "pickup"}
         />
 
         <CustomerDealsSection

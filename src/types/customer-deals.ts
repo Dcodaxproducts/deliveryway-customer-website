@@ -92,6 +92,9 @@ export type CustomerDeal = {
   dealRequiredQuantity?: number | null;
   startsAt?: string | null;
   expiresAt?: string | null;
+  isActive?: boolean;
+  isCurrentlyActive?: boolean;
+  status?: string | null;
   restaurant?: CustomerDealRestaurant | null;
   branch?: CustomerDealBranch | null;
   scopeMenuItems: CustomerDealMenuItem[];
@@ -392,6 +395,9 @@ export const normalizeCustomerDeal = (input: unknown): CustomerDeal | null => {
     imageUrl: getNullableString(input.imageUrl),
     startsAt: getNullableString(input.startsAt),
     expiresAt: getNullableString(input.expiresAt),
+    isActive: getBoolean(input.isActive),
+    isCurrentlyActive: getBoolean(input.isCurrentlyActive),
+    status: getNullableString(input.status),
     restaurant: normalizeRestaurant(input.restaurant),
     branch: normalizeBranch(input.branch),
     scopeMenuItems: normalizeMenuItems(input.scopeMenuItems),

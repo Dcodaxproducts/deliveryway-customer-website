@@ -162,6 +162,12 @@ export const getDealForcedVariationBadges = (
 };
 
 export const isDealActive = (deal: CustomerDeal): boolean => {
+  if (deal.isActive === false || deal.isCurrentlyActive === false) return false;
+  const normalizedStatus = deal.status?.trim().toUpperCase();
+  if (normalizedStatus && !["ACTIVE", "PUBLISHED", "ENABLED"].includes(normalizedStatus)) {
+    return false;
+  }
+
   const now = Date.now();
   const startDate = parseDate(deal.startsAt);
   const expiryDate = parseDate(deal.expiresAt);
