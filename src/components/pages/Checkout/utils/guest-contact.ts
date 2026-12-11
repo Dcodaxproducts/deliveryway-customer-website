@@ -1,4 +1,5 @@
 import type { AuthUser } from "@/types/auth";
+import { joinCustomerName, normalizeCustomerName, splitCustomerName } from "@/lib/customer-name";
 
 export type GuestContactValues = {
   name: string;
@@ -69,10 +70,7 @@ export const getSavedGuestContact = (
   const guestContact = isRecord(metadata.guestContact)
     ? metadata.guestContact
     : {};
-  const profileName = [user?.profile?.firstName, user?.profile?.lastName]
-    .map(getString)
-    .filter(Boolean)
-    .join(" ");
+  const profileName = joinCustomerName(user?.profile?.firstName, user?.profile?.lastName);
 
   return {
     name: normalizeGuestName(profileName),
@@ -102,7 +100,7 @@ export const saveGuestContactOnUser = (
   const existingGuestContact = isRecord(metadata.guestContact)
     ? metadata.guestContact
     : {};
-  const name = contact.name.trim();
+  const name = normalizeCustomerName(contact.name);
   const phone = contact.phone.trim();
   const email = contact.email.trim().toLowerCase();
 
@@ -110,8 +108,7 @@ export const saveGuestContactOnUser = (
     ...user,
     profile: {
       ...user.profile,
-      firstName: name,
-      lastName: "",
+      ...splitCustomerName(name),
       avatarUrl: user.profile?.avatarUrl ?? "",
       phone,
       metadata: {
@@ -136,7 +133,7 @@ export const getGuestContactErrors = (
   const errors: GuestContactErrors = {};
 
   if (!name) errors.name = "required";
-  else if (name.length < 2 || !/\p{L}/u.test(name)) errors.name = "invalid";
+  else if (!/\p{L}/u.test(name)) errors.name = "invalid";
 
   if (!phone) errors.phone = "required";
   else if (
@@ -165,7 +162,7 @@ export const getGuestContactPayload = (
   customer: GuestContactValues,
   privacyPolicyAccepted: boolean,
 ) => ({
-  firstName: customer.name.trim(),
+  ...splitCustomerName(customer.name),
   email: customer.email.trim(),
   phone: customer.phone.trim(),
   privacyPolicyAccepted,

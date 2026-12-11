@@ -59,8 +59,7 @@ export function ProfileForm() {
   const profileSchema = useMemo(
     () =>
       createProfileSchema({
-        firstNameRequired: validationT("profileFirstNameRequired"),
-        lastNameRequired: validationT("profileLastNameRequired"),
+        nameRequired: validationT("profileNameRequired"),
         avatarUrlInvalid: validationT("avatarUrlInvalid"),
       }),
     [validationT]
@@ -324,17 +323,22 @@ export function ProfileForm() {
 
             <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
             <div className="grid md:grid-cols-2 gap-4">
-              <Input
-                id="firstName"
-                placeholder={t("firstName")}
-                {...form.register("firstName")}
-              />
-
-              <Input
-                id="lastName"
-                placeholder={t("lastName")}
-                {...form.register("lastName")}
-              />
+              <div>
+                <label htmlFor="name" className="sr-only">{t("name")}</label>
+                <Input
+                  id="name"
+                  placeholder={t("name")}
+                  autoComplete="name"
+                  aria-invalid={Boolean(form.formState.errors.name)}
+                  aria-describedby={form.formState.errors.name ? "profile-name-error" : undefined}
+                  {...form.register("name")}
+                />
+                {form.formState.errors.name ? (
+                  <p id="profile-name-error" className="mt-1 text-sm text-red-600" role="alert">
+                    {form.formState.errors.name.message}
+                  </p>
+                ) : null}
+              </div>
 
               <Input
                 id="phone"

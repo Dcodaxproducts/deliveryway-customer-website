@@ -16,8 +16,7 @@ const validLogin = {
 };
 
 const validSignup = {
-  firstName: "Ada",
-  lastName: "Lovelace",
+  name: "Ada Lovelace",
   email: "ada@example.com",
   phone: "+923001234567",
   password: "secret123",

@@ -29,6 +29,7 @@ import {
   type AuthValidationMessages,
   type SignupFormValues,
 } from "@/validations/auth";
+import { splitCustomerName } from "@/lib/customer-name";
 
 const useAuthValidationMessages = (): AuthValidationMessages => {
   const t = useTranslations("validation");
@@ -38,8 +39,7 @@ const useAuthValidationMessages = (): AuthValidationMessages => {
       emailRequired: t("emailRequired"),
       emailInvalid: t("emailInvalid"),
       passwordRequired: t("passwordRequired"),
-      firstNameRequired: t("firstNameRequired"),
-      lastNameRequired: t("lastNameRequired"),
+      nameRequired: t("nameRequired"),
       phoneRequired: t("phoneRequired"),
       confirmPasswordRequired: t("confirmPasswordRequired"),
       acceptTermsRequired: t("acceptTermsRequired"),
@@ -74,8 +74,7 @@ export function SignUpForm() {
   const form = useForm<SignupFormValues>({
     resolver: zodResolver(translatedSignupSchema),
     defaultValues: {
-      firstName: "",
-      lastName: "",
+      name: "",
       email: "",
       phone: "",
       password: "",
@@ -100,8 +99,7 @@ export function SignUpForm() {
       const data = await signupCustomer({
         email: values.email,
         password: values.password,
-        firstName: values.firstName,
-        lastName: values.lastName,
+        ...splitCustomerName(values.name),
         phone: values.phone,
         restaurantId,
       });
@@ -211,20 +209,22 @@ export function SignUpForm() {
           className="space-y-4 my-6"
           noValidate
         >
-          {/* Name Row */}
-          <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="name" className="sr-only">{t("name")}</label>
             <Input
-              id="firstName"
-              placeholder={t("firstName")}
+              id="name"
+              placeholder={t("name")}
+              autoComplete="name"
               required
-              {...form.register("firstName")}
+              aria-invalid={Boolean(form.formState.errors.name)}
+              aria-describedby={form.formState.errors.name ? "name-error" : undefined}
+              {...form.register("name")}
             />
-            <Input
-              id="lastName"
-              placeholder={t("lastName")}
-              required
-              {...form.register("lastName")}
-            />
+            {form.formState.errors.name ? (
+              <p id="name-error" className="mt-1 text-sm text-red-600" role="alert">
+                {form.formState.errors.name.message}
+              </p>
+            ) : null}
           </div>
 
           {/* Email */}

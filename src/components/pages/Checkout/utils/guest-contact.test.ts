@@ -54,7 +54,7 @@ describe("guest checkout contact", () => {
   it("identifies each invalid field independently", () => {
     expect(
       getGuestContactErrors({
-        name: "M",
+        name: "123",
         email: "not-an-email",
         phone: "123",
       }),
@@ -77,7 +77,7 @@ describe("guest checkout contact", () => {
     });
   });
 
-  it("trims and submits the entered name as firstName", () => {
+  it("normalizes and splits the entered name for the API contract", () => {
     expect(
       getGuestContactPayload(
         {
@@ -88,7 +88,8 @@ describe("guest checkout contact", () => {
         true,
       ),
     ).toEqual({
-      firstName: "Max Mustermann",
+      firstName: "Max",
+      lastName: "Mustermann",
       email: "guest@example.com",
       phone: "+49 151 23456789",
       privacyPolicyAccepted: true,
@@ -167,8 +168,8 @@ describe("guest checkout contact", () => {
     );
 
     expect(updatedUser.profile).toMatchObject({
-      firstName: "Max Mustermann",
-      lastName: "",
+      firstName: "Max",
+      lastName: "Mustermann",
       phone: "+49 151 23456789",
       metadata: {
         locale: "de",

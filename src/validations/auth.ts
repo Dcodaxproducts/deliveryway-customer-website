@@ -4,8 +4,7 @@ export type AuthValidationMessages = {
   emailRequired: string;
   emailInvalid: string;
   passwordRequired: string;
-  firstNameRequired: string;
-  lastNameRequired: string;
+  nameRequired: string;
   phoneRequired: string;
   guestNameRequired?: string;
   confirmPasswordRequired: string;
@@ -19,8 +18,7 @@ export const defaultEnglishValidationMessages: AuthValidationMessages = {
   emailRequired: "Please enter your email",
   emailInvalid: "Please enter a valid email",
   passwordRequired: "Please enter your password",
-  firstNameRequired: "Please enter first name",
-  lastNameRequired: "Please enter last name",
+  nameRequired: "Please enter your name",
   phoneRequired: "Please enter phone",
   guestNameRequired: "Please enter your name",
   confirmPasswordRequired: "Please confirm your password",
@@ -46,8 +44,7 @@ export const createGuestLoginSchema = () =>
 export const createSignupSchema = (messages: AuthValidationMessages) =>
   z
     .object({
-      firstName: requiredString(messages.firstNameRequired),
-      lastName: requiredString(messages.lastNameRequired),
+      name: requiredString(messages.nameRequired),
       email: requiredString(messages.emailRequired).email(messages.emailInvalid),
       phone: z.string().trim(),
       password: requiredString(messages.passwordRequired),

@@ -35,6 +35,7 @@ const useAuthValidationMessages = (): AuthValidationMessages => {
       passwordRequired: t("passwordRequired"),
       firstNameRequired: t("firstNameRequired"),
       lastNameRequired: t("lastNameRequired"),
+      nameRequired: t("nameRequired"),
       phoneRequired: t("phoneRequired"),
       confirmPasswordRequired: t("confirmPasswordRequired"),
       acceptTermsRequired: t("acceptTermsRequired"),

@@ -1,14 +1,12 @@
 import { z } from "zod";
 
 export type ProfileValidationMessages = {
-  firstNameRequired: string;
-  lastNameRequired: string;
+  nameRequired: string;
   avatarUrlInvalid: string;
 };
 
 export const defaultEnglishProfileValidationMessages: ProfileValidationMessages = {
-  firstNameRequired: "First name is required",
-  lastNameRequired: "Last name is required",
+  nameRequired: "Name is required",
   avatarUrlInvalid: "Avatar must be a valid URL or relative path",
 };
 
@@ -28,8 +26,7 @@ const createOptionalAvatarUrl = (message: string) => z
   }, message);
 
 export const createProfileSchema = (messages: ProfileValidationMessages) => z.object({
-  firstName: z.string().trim().min(1, messages.firstNameRequired),
-  lastName: z.string().trim().min(1, messages.lastNameRequired),
+  name: z.string().trim().min(1, messages.nameRequired),
   email: z.string().trim(),
   phone: z.string().trim(),
   avatarUrl: createOptionalAvatarUrl(messages.avatarUrlInvalid),

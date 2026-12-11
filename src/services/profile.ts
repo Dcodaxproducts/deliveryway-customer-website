@@ -2,6 +2,7 @@ export const MAX_UPLOAD_FILE_SIZE_MB = 20;
 export const MAX_UPLOAD_FILE_SIZE_BYTES = MAX_UPLOAD_FILE_SIZE_MB * 1024 * 1024;
 import type { AuthSession, AuthUser } from "@/types/auth";
 import type { ProfileFormValues } from "@/validations/profile";
+import { joinCustomerName, splitCustomerName } from "@/lib/customer-name";
 
 export type ApiClient = {
   get: (endpoint: string) => Promise<unknown>;
@@ -11,9 +12,8 @@ export type ApiClient = {
 };
 
 export type ProfileUpdatePayload = Pick<
-  ProfileFormValues,
-  "firstName" | "lastName" | "avatarUrl" | "phone" | "bio"
->;
+  ProfileFormValues, "avatarUrl" | "phone" | "bio"
+> & { firstName: string; lastName: string };
 
 export type AddressRecord = {
   id: string;
@@ -61,8 +61,7 @@ const getNumber = (value: unknown, fallback = 0) => {
 };
 
 export const getProfileDefaults = (user: AuthUser | null | undefined): ProfileFormValues => ({
-  firstName: user?.profile?.firstName || "",
-  lastName: user?.profile?.lastName || "",
+  name: joinCustomerName(user?.profile?.firstName, user?.profile?.lastName),
   email: user?.email || "",
   phone: user?.profile?.phone || "",
   bio: user?.profile?.bio || "",
@@ -73,14 +72,13 @@ export const getProfileDefaults = (user: AuthUser | null | undefined): ProfileFo
 });
 
 export const getProfileUpdatePayload = (values: ProfileFormValues): ProfileUpdatePayload => ({
-  firstName: values.firstName,
-  lastName: values.lastName,
+  ...splitCustomerName(values.name),
   avatarUrl: values.avatarUrl,
   phone: values.phone,
   bio: values.bio,
 });
 
-export const getFullName = (values: ProfileFormValues) => `${values.firstName} ${values.lastName}`;
+export const getFullName = (values: ProfileFormValues) => values.name;
 
 export const fetchWalletSummary = async (api: Pick<ApiClient, "get">): Promise<WalletSummary> => {
   const res = await api.get("/customer-app/wallet");
