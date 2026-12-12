@@ -13,6 +13,7 @@ import {
 
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -29,6 +30,7 @@ type LandingPopupType = NonNullable<LandingPopup["type"]>;
 type BranchOpeningHoursPopupProps = {
   popup?: LandingPopup | null;
   branch?: HomeBranch | AuthBranch | null;
+  enabled?: boolean;
 };
 
 const formatDateTime = (value?: string | null) => {
@@ -176,6 +178,7 @@ const writeDismissedPopupKey = (value: string) => {
 export default function BranchOpeningHoursPopup({
   popup,
   branch,
+  enabled = true,
 }: BranchOpeningHoursPopupProps) {
   const t = useTranslations("home.branchOpeningHours");
   const branchId = String(branch?.id || "");
@@ -192,7 +195,8 @@ export default function BranchOpeningHoursPopup({
 
   const [dismissedKey, setDismissedKey] = useState(readDismissedPopupKey);
 
-  const shouldShow = Boolean(resolvedPopup?.show) && dismissedKey !== popupKey;
+  const shouldShow =
+    enabled && Boolean(resolvedPopup?.show) && dismissedKey !== popupKey;
 
   const periodLabel = formatPeriod(resolvedPopup, t);
   const label = getPopupLabel(resolvedPopup?.type, t);
@@ -212,34 +216,33 @@ export default function BranchOpeningHoursPopup({
     writeDismissedPopupKey(popupKey);
   };
 
-  if (!shouldShow) return null;
-
   return (
     <Dialog
       open={shouldShow}
-      onOpenChange={() => {
-        // Keep the notice controlled by the explicit close/actions only.
-        // On live, competing modal/focus transitions can emit a transient
-        // close event right after mount, which dismissed the closed-branch
-        // popup before users could read it.
+      onOpenChange={(open) => {
+        if (!open) handleDismiss();
       }}
     >
       <DialogContent
         className="flex max-h-[calc(100dvh-24px)] w-[calc(100vw-24px)] max-w-[620px] flex-col overflow-hidden rounded-[30px] border-border bg-card p-0 shadow-2xl sm:max-h-[calc(100dvh-40px)]"
         showCloseButton={false}
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onPointerDownOutside={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
       >
         <div className="relative shrink-0 overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.28),transparent_32%),linear-gradient(135deg,var(--primary),rgba(17,24,39,0.96))]" />
 
           <div className="relative px-5 pb-7 pt-5 text-primary-foreground sm:px-8 sm:pb-8 sm:pt-8">
-            <button
-              type="button"
-              onClick={handleDismiss}
-              className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur transition hover:bg-white/25 sm:right-5 sm:top-5"
-              aria-label={t("closeNotice")}
-            >
-              <X size={18} />
-            </button>
+            <DialogClose asChild>
+              <button
+                type="button"
+                className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur transition hover:bg-white/25 sm:right-5 sm:top-5"
+                aria-label={t("closeNotice")}
+              >
+                <X size={18} />
+              </button>
+            </DialogClose>
 
             <DialogHeader className="pr-10 text-left sm:pr-12">
               <div className="mb-4 flex max-w-full items-center gap-2 self-start rounded-full border border-white/20 bg-white/15 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur sm:mb-5 sm:text-xs">
@@ -300,28 +303,29 @@ export default function BranchOpeningHoursPopup({
 
         <div className="shrink-0 bg-card px-5 py-4 sm:px-8 sm:py-5">
           <div className="flex min-w-0 flex-col gap-3 sm:flex-row">
-            <Button
-              type="button"
-              onClick={handleDismiss}
-              className="h-12 min-w-0 flex-1 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90"
-            >
-              {t("understand")}
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                className="h-12 min-w-0 flex-1 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90"
+              >
+                {t("understand")}
+              </Button>
+            </DialogClose>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                handleDismiss();
-
-                if (typeof window !== "undefined") {
-                  window.location.hash = "categories";
-                }
-              }}
-              className="h-12 min-w-0 flex-1 rounded-full border-primary/20 text-sm font-semibold text-foreground hover:bg-primary/5 hover:text-primary"
-            >
-              {t("browseMenu")}
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    window.location.hash = "categories";
+                  }
+                }}
+                className="h-12 min-w-0 flex-1 rounded-full border-primary/20 text-sm font-semibold text-foreground hover:bg-primary/5 hover:text-primary"
+              >
+                {t("browseMenu")}
+              </Button>
+            </DialogClose>
           </div>
         </div>
       </DialogContent>

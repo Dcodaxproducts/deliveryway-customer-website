@@ -75,6 +75,7 @@ type MobileHomeExperienceProps = {
     | void
     | Promise<boolean | "external" | void>;
   requiresFulfillmentChoice?: boolean;
+  onDeliveryCaptureCancel?: () => void;
 };
 
 const getCategoryImage = (category: HomeCategory) =>
@@ -108,6 +109,7 @@ export function MobileHomeExperience({
   availableCheckoutTypes = ["delivery", "pickup"],
   onCheckoutTypeChange,
   requiresFulfillmentChoice = false,
+  onDeliveryCaptureCancel,
 }: MobileHomeExperienceProps) {
   const router = useRouter();
   const t = useTranslations("home.mobile");
@@ -363,7 +365,10 @@ export function MobileHomeExperience({
 
       <Dialog
         open={deliveryLocationDialogOpen}
-        onOpenChange={setDeliveryLocationDialogOpen}
+        onOpenChange={(open) => {
+          setDeliveryLocationDialogOpen(open);
+          if (!open) onDeliveryCaptureCancel?.();
+        }}
       >
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>

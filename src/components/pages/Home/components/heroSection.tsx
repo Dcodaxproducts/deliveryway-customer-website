@@ -79,6 +79,8 @@ type HeroSectionProps = {
   description?: string;
   heroImage?: string | null;
   branch?: AuthBranch | HomeBranch | null;
+  onFulfillmentResolution?: () => void;
+  onDeliveryCaptureCancel?: () => void;
 };
 
 type BranchSearchMode = "delivery" | "pickup";
@@ -101,6 +103,8 @@ export const HeroSection = ({
   description,
   heroImage = "/hero.png",
   branch,
+  onFulfillmentResolution,
+  onDeliveryCaptureCancel,
 }: HeroSectionProps) => {
   const t = useTranslations("home.hero");
   const router = useRouter();
@@ -332,10 +336,12 @@ export const HeroSection = ({
           },
         );
       }
+      onFulfillmentResolution?.();
     },
     [
       fulfillmentPreferenceRestaurantId,
       fulfillmentPreferenceScope,
+      onFulfillmentResolution,
       selectedBranch,
       setUser,
     ],
@@ -898,7 +904,10 @@ export const HeroSection = ({
 
           <Dialog
             open={deliveryLocationDialogOpen}
-            onOpenChange={setDeliveryLocationDialogOpen}
+            onOpenChange={(open) => {
+              setDeliveryLocationDialogOpen(open);
+              if (!open) onDeliveryCaptureCancel?.();
+            }}
           >
             <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
               <DialogHeader>

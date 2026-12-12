@@ -48,7 +48,10 @@ import {
   shouldRequireBranchSelection,
 } from "@/lib/branch-selector";
 import { resolveCustomerCurrency } from "@/lib/money";
-import { resolveHomeFulfillmentGateState } from "@/lib/home-fulfillment-gate";
+import {
+  resolveHomeDialogState,
+  resolveHomeFulfillmentGateState,
+} from "@/lib/home-fulfillment-gate";
 import type { CustomerDeal } from "@/types/customer-deals";
 import type { AuthBranch } from "@/types/auth";
 import type { BranchScheduleTimings, BranchSettings } from "@/types/branches";
@@ -293,6 +296,31 @@ const HomePage = () => {
     availableModes: availableCheckoutTypes,
   });
   const checkoutType = fulfillmentGateState.selectedMode;
+  const activeHomeDialog = resolveHomeDialogState({
+    fulfillmentChoiceRequired: fulfillmentGateState.shouldPrompt,
+    autoResolvePending: fulfillmentGateState.autoResolveMode !== null,
+    deliveryCapturePending,
+    addressEditorOpen: mobileAddressModalOpen,
+  });
+  const [availabilityNoticeEnabled, setAvailabilityNoticeEnabled] =
+    useState(false);
+  useEffect(() => {
+    setAvailabilityNoticeEnabled(false);
+    if (activeHomeDialog !== "availability") return;
+
+    // Radix restores focus and removes the previous dialog's inert guards
+    // during its exit animation. Queue the lower-priority notice until that
+    // handoff completes so it cannot inherit a blocked document.
+    const timer = window.setTimeout(() => {
+      setAvailabilityNoticeEnabled(true);
+    }, 500);
+
+    return () => window.clearTimeout(timer);
+  }, [activeHomeDialog]);
+  const finishDeliveryCapture = useCallback(() => {
+    setDeliveryCapturePending(false);
+    refreshFulfillmentPreference((current) => current + 1);
+  }, []);
   const handleMobileCheckoutTypeChange = useCallback(
     async (
       nextCheckoutType: CheckoutTypePreference,
@@ -526,7 +554,7 @@ const HomePage = () => {
   return (
     <div>
       <FulfillmentChoiceDialog
-        open={fulfillmentGateState.shouldPrompt && !deliveryCapturePending}
+        open={activeHomeDialog === "fulfillment-choice"}
         availableModes={availableCheckoutTypes}
         onSelect={async (mode) => {
           const result = await handleMobileCheckoutTypeChange(mode);
@@ -543,11 +571,18 @@ const HomePage = () => {
         }}
       />
 
-      <BranchOpeningHoursPopup popup={landingPopup} branch={resolvedBranch} />
+      <BranchOpeningHoursPopup
+        popup={landingPopup}
+        branch={resolvedBranch}
+        enabled={availabilityNoticeEnabled}
+      />
 
       <AddressModal
         open={mobileAddressModalOpen}
-        onOpenChange={setMobileAddressModalOpen}
+        onOpenChange={(open) => {
+          setMobileAddressModalOpen(open);
+          if (!open) finishDeliveryCapture();
+        }}
         onSuccess={(address) => {
           const addressId = address?.id ? String(address.id) : "";
           if (!addressId || !user?.id) return;
@@ -588,6 +623,7 @@ const HomePage = () => {
         availableCheckoutTypes={availableCheckoutTypes}
         onCheckoutTypeChange={handleMobileCheckoutTypeChange}
         requiresFulfillmentChoice={false}
+        onDeliveryCaptureCancel={finishDeliveryCapture}
       />
 
       <div className="md:hidden">
@@ -616,6 +652,8 @@ const HomePage = () => {
             description={heroBannerDescription}
             heroImage={heroImage}
             branch={resolvedBranch}
+            onFulfillmentResolution={finishDeliveryCapture}
+            onDeliveryCaptureCancel={finishDeliveryCapture}
           />
         ) : null}
 

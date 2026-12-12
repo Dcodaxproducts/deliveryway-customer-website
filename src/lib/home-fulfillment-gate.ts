@@ -6,6 +6,32 @@ export type HomeFulfillmentGateState = {
   autoResolveMode: CheckoutTypePreference | null;
 };
 
+export type HomeDialogState =
+  | "fulfillment-choice"
+  | "delivery-capture"
+  | "delivery-address"
+  | "auto-resolving"
+  | "availability";
+
+export const resolveHomeDialogState = ({
+  fulfillmentChoiceRequired,
+  autoResolvePending,
+  deliveryCapturePending,
+  addressEditorOpen,
+}: {
+  fulfillmentChoiceRequired: boolean;
+  autoResolvePending: boolean;
+  deliveryCapturePending: boolean;
+  addressEditorOpen: boolean;
+}): HomeDialogState => {
+  if (addressEditorOpen) return "delivery-address";
+  if (deliveryCapturePending) return "delivery-capture";
+  if (fulfillmentChoiceRequired) return "fulfillment-choice";
+  if (autoResolvePending) return "auto-resolving";
+
+  return "availability";
+};
+
 export const resolveHomeFulfillmentGateState = ({
   storedMode,
   availableModes,

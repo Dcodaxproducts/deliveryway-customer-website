@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveHomeFulfillmentGateState } from "./home-fulfillment-gate";
+import {
+  resolveHomeDialogState,
+  resolveHomeFulfillmentGateState,
+} from "./home-fulfillment-gate";
 
 describe("resolveHomeFulfillmentGateState", () => {
   it("keeps a true first visit unselected and prompts when both modes exist", () => {
@@ -33,5 +36,48 @@ describe("resolveHomeFulfillmentGateState", () => {
       shouldPrompt: false,
       autoResolveMode: null,
     });
+  });
+});
+
+describe("resolveHomeDialogState", () => {
+  it("gives the mandatory first-visit choice priority over availability", () => {
+    expect(
+      resolveHomeDialogState({
+        fulfillmentChoiceRequired: true,
+        autoResolvePending: false,
+        deliveryCapturePending: false,
+        addressEditorOpen: false,
+      }),
+    ).toBe("fulfillment-choice");
+  });
+
+  it("keeps availability queued throughout delivery capture", () => {
+    expect(
+      resolveHomeDialogState({
+        fulfillmentChoiceRequired: true,
+        autoResolvePending: false,
+        deliveryCapturePending: true,
+        addressEditorOpen: false,
+      }),
+    ).toBe("delivery-capture");
+    expect(
+      resolveHomeDialogState({
+        fulfillmentChoiceRequired: true,
+        autoResolvePending: false,
+        deliveryCapturePending: true,
+        addressEditorOpen: true,
+      }),
+    ).toBe("delivery-address");
+  });
+
+  it("allows availability only after fulfillment is valid", () => {
+    expect(
+      resolveHomeDialogState({
+        fulfillmentChoiceRequired: false,
+        autoResolvePending: false,
+        deliveryCapturePending: false,
+        addressEditorOpen: false,
+      }),
+    ).toBe("availability");
   });
 });

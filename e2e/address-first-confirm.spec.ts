@@ -57,7 +57,11 @@ const choosePickupIfRequired = async (page: Page) => {
   const dialog = page
     .locator('[role="dialog"][data-state="open"]')
     .filter({ hasText: /Wie möchten Sie bestellen|How would you like your order/i });
-  if ((await dialog.count()) === 0) return;
+  const appeared = await dialog
+    .waitFor({ state: "visible", timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!appeared) return;
   await dialog.getByRole("button", { name: /Abholung|Pickup/i }).click();
   await expect(dialog).toHaveCount(0);
 };
@@ -381,12 +385,13 @@ test("first visit requires fulfillment when the hero banner is disabled", async 
   });
 
   await page.goto("/");
-  await dismissAvailabilityPopup(page);
 
   const choice = page
     .locator('[role="dialog"][data-state="open"]')
     .filter({ hasText: /Wie möchten Sie bestellen|How would you like your order/i });
   await expect(choice).toBeVisible();
+  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(1);
+  await expect(page.getByText(/Filiale ist derzeit geschlossen|branch is closed right now/i)).toHaveCount(0);
   await expect(choice.getByRole("button", { name: /Lieferung|Delivery/i })).toBeVisible();
   await expect(choice.getByRole("button", { name: /Abholung|Pickup/i })).toBeVisible();
 });
@@ -394,7 +399,6 @@ test("first visit requires fulfillment when the hero banner is disabled", async 
 test("clean first visit requires a choice and never reopens after pickup", async ({ page }) => {
   await mockAuthenticatedAddressBook(page, [savedAddress]);
   await page.goto("/");
-  await dismissAvailabilityPopup(page);
 
   const choice = page
     .locator('[role="dialog"][data-state="open"]')
@@ -403,6 +407,7 @@ test("clean first visit requires a choice and never reopens after pickup", async
   await page.keyboard.press("Escape");
   await expect(choice).toBeVisible();
   await choice.getByRole("button", { name: /Abholung|Pickup/i }).click();
+  await dismissAvailabilityPopup(page);
 
   for (let visit = 0; visit < 3; visit += 1) {
     await expectActiveMode(page, /Abholung|Pickup/i);
@@ -417,6 +422,57 @@ test("clean first visit requires a choice and never reopens after pickup", async
   await expect(
     page.getByRole("dialog").filter({ hasText: /Neue Adresse|Add new address/i }),
   ).toBeVisible();
+});
+
+test("closed branch queues availability behind fulfillment with one active dialog", async ({ page }) => {
+  const payload = JSON.parse(productionHomeJson) as {
+    data?: { branch?: { isOpen?: boolean } };
+  };
+  if (payload.data?.branch) payload.data.branch.isOpen = false;
+  await page.route("**/customer-app/home**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(payload),
+    });
+  });
+
+  await page.goto("/");
+  const openDialogs = page.locator('[role="dialog"][data-state="open"]');
+  const choice = openDialogs.filter({
+    hasText: /Wie möchten Sie bestellen|How would you like your order/i,
+  });
+  await expect(choice).toBeVisible();
+  await expect(openDialogs).toHaveCount(1);
+  await expect(page.getByText(/Filiale ist derzeit geschlossen|branch is closed right now/i)).toHaveCount(0);
+
+  await choice.getByRole("button", { name: /Lieferung|Delivery/i }).click();
+  await expect(openDialogs).toHaveCount(1);
+  await expect(
+    openDialogs.filter({ hasText: /Lieferstandort|delivery location/i }),
+  ).toBeVisible();
+  await expect(choice).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await expect(choice).toBeVisible();
+  await expect(openDialogs).toHaveCount(1);
+  await choice.getByRole("button", { name: /Abholung|Pickup/i }).click();
+
+  const availability = openDialogs.filter({
+    hasText: /Filiale ist derzeit geschlossen|branch is closed right now/i,
+  });
+  await expect(availability).toBeVisible();
+  await expect(openDialogs).toHaveCount(1);
+  await expect(choice).toHaveCount(0);
+  await availability
+    .getByRole("button", { name: /Menü ansehen|View menu/i })
+    .click();
+  await expect(openDialogs).toHaveCount(0);
+  expect(
+    JSON.parse(
+      (await page.evaluate((key) => localStorage.getItem(key), GUEST_FULFILLMENT_KEY)) ?? "null",
+    ),
+  ).toEqual({ mode: "pickup" });
 });
 
 test("stale Delivery reload downgrades silently and prompts only after explicit Delivery", async ({ page }) => {
@@ -456,7 +512,6 @@ test("stale Delivery reload downgrades silently and prompts only after explicit 
 
 test("one real confirmation click persists the complete address and stays closed", async ({ page }) => {
   await page.goto("/");
-  await dismissAvailabilityPopup(page);
 
   await page.getByRole("button", { name: /Lieferung|Delivery/i }).click();
   const dialog = page.getByRole("dialog").last();
@@ -477,8 +532,13 @@ test("one real confirmation click persists the complete address and stays closed
   await confirm.click();
 
   await page.waitForTimeout(75);
-  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
-  await page.waitForTimeout(350);
+  await expect(
+    page
+      .locator('[role="dialog"][data-state="open"]')
+      .filter({ hasText: /Filiale ist derzeit geschlossen|branch is closed right now/i }),
+  ).toBeVisible();
+  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(1);
+  await dismissAvailabilityPopup(page);
   await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
 
   const stored = await page.evaluate((storageKey) =>
@@ -505,12 +565,11 @@ test("one real confirmation click persists the complete address and stays closed
 
 test("pickup remains selected after reload", async ({ page }) => {
   await page.goto("/");
-  await dismissAvailabilityPopup(page);
 
   await page.getByRole("button", { name: /Abholung|Pickup/i }).click();
+  await dismissAvailabilityPopup(page);
   await expectActiveMode(page, /Abholung|Pickup/i);
   await page.reload();
-  await dismissAvailabilityPopup(page);
 
   await expectActiveMode(page, /Abholung|Pickup/i);
   expect(await page.evaluate((key) => localStorage.getItem(key), MODE_KEY)).toBeNull();
@@ -538,7 +597,6 @@ test("legacy incomplete delivery cannot bypass the scoped first-visit gate", asy
     { modeKey: MODE_KEY, locationKey: DELIVERY_LOCATION_KEY },
   );
   await page.reload();
-  await dismissAvailabilityPopup(page);
 
   const choice = page
     .locator('[role="dialog"][data-state="open"]')
@@ -555,8 +613,8 @@ test("legacy incomplete delivery cannot bypass the scoped first-visit gate", asy
 
 test("custom-domain header omits the restaurant location chip", async ({ page }) => {
   await page.goto("/");
-  await dismissAvailabilityPopup(page);
   await choosePickupIfRequired(page);
+  await dismissAvailabilityPopup(page);
 
   await expect(page.locator("nav").getByText("American Corner", { exact: true })).toHaveCount(0);
   await expect(
@@ -569,8 +627,8 @@ test("switching to German updates all visible ordering copy atomically", async (
     localStorage.setItem("deliveryway-customer-locale", "en");
   });
   await page.goto("/");
-  await dismissAvailabilityPopup(page);
   await choosePickupIfRequired(page);
+  await dismissAvailabilityPopup(page);
 
   await expect(page.getByText("Ready to order?", { exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: /Change language/i }).click();
@@ -820,8 +878,8 @@ test("the mobile variant does not resurrect the desktop address portal", async (
   });
 
   await page.goto("/");
-  await dismissAvailabilityPopup(page);
   await page.getByRole("button", { name: /Abholung|Pickup/i }).click();
+  await dismissAvailabilityPopup(page);
   await page.getByRole("button", { name: /Lieferung|Delivery/i }).click();
   await page.waitForTimeout(100);
   await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
