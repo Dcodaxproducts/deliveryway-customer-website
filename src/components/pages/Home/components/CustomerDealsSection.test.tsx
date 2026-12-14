@@ -65,6 +65,21 @@ describe("CustomerDealsSection", () => {
       expect(html).toContain(deal.title);
     }
     expect(new Set(deals.map((deal) => deal.id))).toHaveLength(8);
+    expect(html).toContain('data-deals-layout="desktop-carousel"');
+    expect(html).not.toContain('data-storefront-rail="cards"');
+  });
+
+  it("renders a single desktop deal card instead of a heading-only section", () => {
+    const deal = makeDeal(1);
+    const html = renderToStaticMarkup(
+      <CustomerDealsSection deals={[deal]} currency="EUR" />,
+    );
+
+    expect(html).toContain(">available</h3>");
+    expect(html).toContain(deal.title);
+    expect((html.match(/<article/g) ?? [])).toHaveLength(1);
+    expect(html).toContain('data-slot="carousel-item"');
+    expect(html).toContain("min-w-0");
   });
 
   it("excludes inactive status records while retaining current active deals", () => {
@@ -93,8 +108,31 @@ describe("CustomerDealsSection", () => {
 
     expect((html.match(/<article/g) ?? [])).toHaveLength(7);
     expect(html.match(/data-testid="available-deals-grid"/g)).toHaveLength(1);
+    expect(html).toContain('data-storefront-rail="cards"');
+    expect(html).not.toContain('data-deals-layout="desktop-carousel"');
     for (const deal of deals) {
       expect(html).toContain(deal.title);
     }
+  });
+
+  it("does not leave an orphan heading when no active deal exists", () => {
+    const html = renderToStaticMarkup(
+      <CustomerDealsSection
+        deals={[{ ...makeDeal(1), isActive: false }]}
+        currency="EUR"
+      />,
+    );
+
+    expect(html).toBe("");
+  });
+
+  it("renders the bounded error state without an available-deals heading", () => {
+    const html = renderToStaticMarkup(
+      <CustomerDealsSection deals={[]} isError currency="EUR" />,
+    );
+
+    expect(html).toContain(">loadError</div>");
+    expect(html).not.toContain(">available</h3>");
+    expect(html).not.toContain("<article");
   });
 });

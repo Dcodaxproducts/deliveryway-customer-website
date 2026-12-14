@@ -3,7 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { queryKeys } from "@/config/query-keys";
-import { getCustomerDeals } from "@/services/customer-deals";
+import {
+  getCustomerDeals,
+  resolveCustomerDealsLimit,
+} from "@/services/customer-deals";
 import type { CustomerDealsParams } from "@/types/customer-deals";
 import { useAuth } from "@/hooks/useAuth";
 import { getStorefrontRequestIdentity } from "@/lib/storefront-request-identity";
@@ -15,7 +18,7 @@ export const useCustomerDeals = (params: CustomerDealsParams) => {
     restaurantId: params.restaurantId ?? null,
     branchId: params.branchId ?? null,
     locale: params.locale ?? null,
-    limit: params.limit ?? 20,
+    limit: resolveCustomerDealsLimit(params.limit),
   };
 
   const query = useQuery({

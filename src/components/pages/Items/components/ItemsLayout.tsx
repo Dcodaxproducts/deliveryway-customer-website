@@ -588,7 +588,6 @@ export function ItemsLayout({
             }
             branchId={branchId}
             onAddDeal={handleAddDeal}
-            compact
             currency={currency}
           />
         </section>

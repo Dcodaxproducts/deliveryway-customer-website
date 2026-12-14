@@ -53,6 +53,29 @@ describe("getCustomerDeals", () => {
     });
   });
 
+  it("caps the public deals request at twenty while preserving api order", async () => {
+    httpClientGetMock.mockResolvedValue({
+      data: [
+        { id: "deal-2", title: "Second", discountValue: 20 },
+        { id: "deal-1", title: "First", discountValue: 10 },
+      ],
+    });
+
+    const response = await getCustomerDeals({
+      restaurantId: "rest-1",
+      branchId: "branch-1",
+      limit: 500,
+    });
+
+    expect(httpClientGetMock).toHaveBeenCalledWith(
+      "/customer-app/deals",
+      expect.objectContaining({
+        params: expect.objectContaining({ limit: 20 }),
+      }),
+    );
+    expect(response.deals.map((deal) => deal.id)).toEqual(["deal-2", "deal-1"]);
+  });
+
   it("does not duplicate api v1 in endpoint", async () => {
     httpClientGetMock.mockResolvedValue({ data: [] });
 

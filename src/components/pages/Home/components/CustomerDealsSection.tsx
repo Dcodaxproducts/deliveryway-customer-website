@@ -689,7 +689,12 @@ export const CustomerDealsSection = ({
           </h3>
         </div>
       </div>
-      <Carousel opts={{ align: "start", dragFree: true }} className="min-w-0">
+      <Carousel
+        opts={{ align: "start", dragFree: true }}
+        className="min-w-0"
+        data-testid="available-deals-grid"
+        data-deals-layout="desktop-carousel"
+      >
         <CarouselContent className="-ml-5 cursor-grab pb-8 active:cursor-grabbing">
           {activeDeals.map((deal, index) => (
             <CarouselItem

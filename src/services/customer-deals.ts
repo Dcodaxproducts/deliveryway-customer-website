@@ -7,6 +7,15 @@ import {
 } from "@/types/customer-deals";
 
 const CUSTOMER_DEALS_ENDPOINT = "/customer-app/deals";
+export const CUSTOMER_DEALS_MAX_LIMIT = 20;
+
+export const resolveCustomerDealsLimit = (limit?: number | null) => {
+  if (!Number.isFinite(limit) || !limit) {
+    return CUSTOMER_DEALS_MAX_LIMIT;
+  }
+
+  return Math.min(Math.max(Math.trunc(limit), 1), CUSTOMER_DEALS_MAX_LIMIT);
+};
 
 export const getCustomerDeals = async (
   params: CustomerDealsParams,
@@ -18,7 +27,7 @@ export const getCustomerDeals = async (
       restaurantId: params.restaurantId,
       branchId: params.branchId,
       locale: params.locale,
-      limit: params.limit ?? 20,
+      limit: resolveCustomerDealsLimit(params.limit),
     }),
   });
 
