@@ -124,6 +124,8 @@ export function DeliveryAddressSection({
     setGuestDeliveryAddress({
       ...guestDeliveryAddress,
       [field]: event.currentTarget.value,
+      lat: "",
+      lng: "",
     });
   };
 
@@ -234,16 +236,13 @@ export function DeliveryAddressSection({
 
       setGuestDeliveryAddress({
         ...guestDeliveryAddress,
-        street:
-          street ||
-          guestDeliveryAddress.street ||
-          (details ? "" : label?.trim() || ""),
-        houseNumber: houseNumber || guestDeliveryAddress.houseNumber,
-        area: guestDeliveryAddress.area,
-        postalCode: postalCode || guestDeliveryAddress.postalCode,
-        city: city || guestDeliveryAddress.city,
-        state: state || guestDeliveryAddress.state,
-        country: country || guestDeliveryAddress.country,
+        street: street || (details ? "" : label?.trim() || ""),
+        houseNumber: houseNumber || "",
+        area: houseNumber || "",
+        postalCode: postalCode || "",
+        city: city || "",
+        state: state || "",
+        country: country || "",
         lat: String(coordinates.lat),
         lng: String(coordinates.lng),
       });
@@ -303,6 +302,8 @@ export function DeliveryAddressSection({
             isLocating={locating}
             compact
             actionsBelow
+            requireStructuredAddress
+            requestScope={userId ?? "guest-checkout"}
           />
 
           <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -322,11 +323,18 @@ export function DeliveryAddressSection({
                   setGuestDeliveryAddress({
                     ...guestDeliveryAddress,
                     street: value,
+                    houseNumber: "",
+                    area: "",
+                    postalCode: "",
+                    city: "",
+                    state: "",
+                    country: "",
                     lat: "",
                     lng: "",
                   })
                 }
                 onSelect={handleGuestLocationSelect}
+                requestScope={userId ?? "guest-checkout"}
                 ariaLabel={t("street")}
                 placeholder={t("streetPlaceholder")}
                 className="h-12 w-full rounded-xl border border-gray-200 bg-white pl-11 pr-4 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"

@@ -20,6 +20,8 @@
     "searchPlaceholder": "Adresse suchen",
     "searchAriaLabel": "Adresse suchen",
     "searching": "Adressen werden gesucht...",
+    "incompleteAddress": "Wählen Sie eine vollständige Adresse mit Straße, Hausnummer, Postleitzahl und Ort aus.",
+    "selectionUnavailable": "Diese Adresse konnte nicht geladen werden. Geben Sie sie manuell ein oder wählen Sie einen anderen Vorschlag.",
     "currentLocation": "Aktueller Standort",
     "hideMap": "Karte ausblenden",
     "pickOnMap": "Auf Karte auswählen",

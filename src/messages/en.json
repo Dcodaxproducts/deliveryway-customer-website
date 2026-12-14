@@ -20,6 +20,8 @@
     "searchPlaceholder": "Search your address",
     "searchAriaLabel": "Search address",
     "searching": "Searching addresses...",
+    "incompleteAddress": "Select a full address that includes a street, house number, postal code, and city.",
+    "selectionUnavailable": "We could not load that address. Enter it manually or try another suggestion.",
     "currentLocation": "Current location",
     "hideMap": "Hide map",
     "pickOnMap": "Pick on map",

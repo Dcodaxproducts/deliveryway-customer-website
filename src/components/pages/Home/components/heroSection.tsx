@@ -674,7 +674,17 @@ export const HeroSection = ({
             ...current,
             coordinates: null,
             label: "",
-            address: { ...current.address, [field]: value },
+            address:
+              field === "street"
+                ? {
+                    street: value,
+                    houseNumber: "",
+                    postalCode: "",
+                    city: "",
+                    state: "",
+                    country: "",
+                  }
+                : { ...current.address, [field]: value },
           }
         : current,
     );
@@ -928,6 +938,8 @@ export const HeroSection = ({
                 isLocating={permissionState === "requesting"}
                 mapOpen
                 showMapToggle={false}
+                requireStructuredAddress
+                requestScope={selectedBranch?.id ?? "home-delivery"}
               />
               {deliveryLocationDraft ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -942,6 +954,7 @@ export const HeroSection = ({
                       onSelect={handleSelectDeliveryLocation}
                       ariaLabel={t("street")}
                       autoComplete="section-fulfillment shipping address-line1"
+                      requestScope={selectedBranch?.id ?? "home-delivery"}
                       className="h-11 w-full rounded-xl border border-gray-200 pl-11 pr-3 outline-none focus:border-primary"
                     />
                   </label>

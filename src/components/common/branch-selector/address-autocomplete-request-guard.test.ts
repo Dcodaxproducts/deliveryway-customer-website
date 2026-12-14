@@ -37,4 +37,14 @@ describe("AddressAutocompleteRequestGuard", () => {
     expect(guard.isLatestPredictions(predictions)).toBe(false);
     expect(guard.isLatestDetails(details)).toBe(false);
   });
+  it("rejects detail callbacks after the request scope changes", () => {
+    const guard = new AddressAutocompleteRequestGuard();
+    guard.setScope("branch-a");
+    const branchA = guard.beginDetails();
+
+    guard.setScope("branch-b");
+
+    expect(guard.isLatestDetails(branchA)).toBe(false);
+  });
+
 });

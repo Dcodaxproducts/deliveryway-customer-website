@@ -77,6 +77,7 @@ export type GoogleGeocoder = {
     request: {
       location?: GoogleLatLngLiteral;
       address?: string;
+      placeId?: string;
     },
     callback: (results: GoogleGeocoderResult[] | null, status: string) => void
   ) => void;

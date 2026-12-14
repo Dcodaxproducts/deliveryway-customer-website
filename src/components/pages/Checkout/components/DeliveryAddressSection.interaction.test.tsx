@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
@@ -58,6 +58,7 @@ const address: CheckoutAddressValues = {
 
 describe("checkout autofill isolation", () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(cleanup);
 
   it("renders the homepage address as the selected checkout location", () => {
     render(
@@ -85,6 +86,36 @@ describe("checkout autofill isolation", () => {
     expect(screen.getByLabelText("city").getAttribute("id")).toBe(
       "delivery-city",
     );
+  });
+
+  it("clears stale structured fields and coordinates after a manual street edit", () => {
+    const setGuestDeliveryAddress = vi.fn();
+    render(
+      <DeliveryAddressSection
+        selectedAddress={null}
+        setSelectedAddress={vi.fn()}
+        isGuest
+        guestDeliveryAddress={address}
+        setGuestDeliveryAddress={setGuestDeliveryAddress}
+      />,
+    );
+
+    const street = screen.getByLabelText("street");
+    street.focus();
+    fireEvent.input(street, { target: { value: "Neue Straße" } });
+
+    expect(setGuestDeliveryAddress).toHaveBeenCalledWith({
+      ...address,
+      street: "Neue Straße",
+      houseNumber: "",
+      area: "",
+      postalCode: "",
+      city: "",
+      state: "",
+      country: "",
+      lat: "",
+      lng: "",
+    });
   });
 
   it("ignores browser-driven delivery changes while customer details are active", () => {

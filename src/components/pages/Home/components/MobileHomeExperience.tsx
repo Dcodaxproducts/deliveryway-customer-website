@@ -208,7 +208,17 @@ export function MobileHomeExperience({
             ...current,
             coordinates: null,
             label: "",
-            address: { ...current.address, [field]: value },
+            address:
+              field === "street"
+                ? {
+                    street: value,
+                    houseNumber: "",
+                    postalCode: "",
+                    city: "",
+                    state: "",
+                    country: "",
+                  }
+                : { ...current.address, [field]: value },
           }
         : current,
     );
@@ -384,6 +394,8 @@ export function MobileHomeExperience({
             mapOpen
             showCurrentLocationAction={false}
             showMapToggle={false}
+            requireStructuredAddress
+            requestScope={branchId ?? "mobile-home-delivery"}
           />
           {deliveryLocationDraft ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -410,6 +422,7 @@ export function MobileHomeExperience({
                       onSelect={handleSelectDeliveryLocation}
                       ariaLabel={heroT("street")}
                       autoComplete="section-fulfillment shipping address-line1"
+                      requestScope={branchId ?? "mobile-home-delivery"}
                       className="h-11 w-full rounded-xl border border-gray-200 pl-11 pr-3 outline-none focus:border-primary"
                     />
                   ) : (

@@ -11,9 +11,11 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { AddressAutocompleteRequestGuard } from "@/components/common/branch-selector/address-autocomplete-request-guard";
 import { useGoogleMaps } from "@/hooks/useGoogleMaps";
+import { hasDeliverableGoogleAddress, parseGoogleAddressDetails } from "@/lib/google-address-details";
+import { resolveGooglePlacePrediction } from "@/lib/google-place-resolution";
 import type {
-  GoogleAddressComponent,
   GoogleAddressDetails,
   GoogleLatLngLiteral,
   GoogleMapInstance,
@@ -39,6 +41,8 @@ type AddressLocationPickerProps = {
   onMapOpenChange?: (open: boolean) => void;
   showCurrentLocationAction?: boolean;
   showMapToggle?: boolean;
+  requireStructuredAddress?: boolean;
+  requestScope?: string;
 };
 
 const DEFAULT_MAP_CENTER: GoogleLatLngLiteral = {
@@ -84,68 +88,7 @@ export const shouldFetchAddressPredictions = ({
   query.length >= MIN_QUERY_LENGTH &&
   !parseCoordinateQuery(query);
 
-const getAddressComponent = (
-  components: GoogleAddressComponent[] | undefined,
-  type: string,
-  name: "long_name" | "short_name" = "long_name",
-) =>
-  components?.find((component) => component.types.includes(type))?.[name] ?? "";
-
-const escapeRegExp = (value: string) =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-const getFirstAddressLine = (value: string | undefined) =>
-  (value || "").split(",")[0]?.trim() || "";
-
-const stripStreetNumberFromStreet = (street: string, streetNumber: string) => {
-  const trimmedStreet = street.trim();
-
-  if (!streetNumber) return trimmedStreet;
-
-  if (
-    trimmedStreet.localeCompare(streetNumber.trim(), undefined, {
-      sensitivity: "base",
-    }) === 0
-  ) {
-    return "";
-  }
-
-  const escapedStreetNumber = escapeRegExp(streetNumber.trim());
-
-  return trimmedStreet
-    .replace(new RegExp(`^${escapedStreetNumber}\\s+`, "i"), "")
-    .replace(new RegExp(`\\s+${escapedStreetNumber}$`, "i"), "")
-    .trim();
-};
-
-export const parseAddressDetails = (
-  components: GoogleAddressComponent[] | undefined,
-  fallbackLabel?: string,
-): GoogleAddressDetails => {
-  const streetNumber = getAddressComponent(components, "street_number");
-  const route = getAddressComponent(components, "route");
-  const city =
-    getAddressComponent(components, "locality") ||
-    getAddressComponent(components, "postal_town") ||
-    getAddressComponent(components, "administrative_area_level_2") ||
-    getAddressComponent(components, "sublocality") ||
-    getAddressComponent(components, "neighborhood");
-  const firstAddressLine = getFirstAddressLine(fallbackLabel);
-  const fallbackStreet =
-    firstAddressLine.localeCompare(city, undefined, { sensitivity: "base" }) ===
-    0
-      ? ""
-      : stripStreetNumberFromStreet(firstAddressLine, streetNumber);
-
-  return {
-    street: route || fallbackStreet,
-    houseNumber: streetNumber,
-    postalCode: getAddressComponent(components, "postal_code"),
-    city,
-    state: getAddressComponent(components, "administrative_area_level_1"),
-    country: getAddressComponent(components, "country"),
-  };
-};
+export const parseAddressDetails = parseGoogleAddressDetails;
 
 export function AddressLocationPicker({
   coordinates,
@@ -161,6 +104,8 @@ export function AddressLocationPicker({
   onMapOpenChange,
   showCurrentLocationAction = true,
   showMapToggle = true,
+  requireStructuredAddress = false,
+  requestScope = "default",
 }: AddressLocationPickerProps) {
   const t = useTranslations("locationPicker");
   const { googleMaps, status, errorMessage, isReady } = useGoogleMaps();
@@ -174,6 +119,18 @@ export function AddressLocationPicker({
   const mapElementRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<GoogleMapInstance | null>(null);
   const markerRef = useRef<GoogleMarkerInstance | null>(null);
+  const requestGuardRef = useRef(new AddressAutocompleteRequestGuard());
+  const [selectionError, setSelectionError] = useState("");
+
+  useEffect(() => {
+    requestGuardRef.current.setScope(requestScope);
+    setSelectionError("");
+  }, [requestScope]);
+
+  useEffect(
+    () => () => requestGuardRef.current.invalidateAll(),
+    [],
+  );
 
   const trimmedQuery = query.trim();
   const selectedLabel =
@@ -272,7 +229,7 @@ export function AddressLocationPicker({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [googleMaps, isPredictionPanelOpen, isReady, trimmedQuery]);
+  }, [googleMaps, isPredictionPanelOpen, isReady, requestScope, trimmedQuery]);
 
   const reverseGeocode = useCallback(
     (nextCoordinates: GoogleLatLngLiteral) => {
@@ -282,10 +239,12 @@ export function AddressLocationPicker({
       }
 
       const geocoder = new googleMaps.maps.Geocoder();
+      const detailsToken = requestGuardRef.current.beginDetails();
 
       geocoder.geocode(
         { location: nextCoordinates },
         (results, geocoderStatus) => {
+          if (!requestGuardRef.current.isLatestDetails(detailsToken)) return;
           const firstResult = results?.[0];
           const label =
             geocoderStatus === googleMaps.maps.GeocoderStatus.OK &&
@@ -293,18 +252,20 @@ export function AddressLocationPicker({
               ? firstResult.formatted_address
               : t("selectedMapLocation");
 
-          onSelectLocation(
-            nextCoordinates,
-            label,
-            parseAddressDetails(
-              firstResult?.address_components,
-              firstResult?.formatted_address,
-            ),
+          const details = parseAddressDetails(
+            firstResult?.address_components,
+            firstResult?.formatted_address,
           );
+          if (requireStructuredAddress && !hasDeliverableGoogleAddress(details)) {
+            setSelectionError(t("incompleteAddress"));
+            return;
+          }
+          setSelectionError("");
+          onSelectLocation(nextCoordinates, label, details);
         },
       );
     },
-    [googleMaps, onSelectLocation],
+    [googleMaps, onSelectLocation, requireStructuredAddress, t],
   );
 
   const syncMarker = useCallback(
@@ -398,18 +359,20 @@ export function AddressLocationPicker({
   const applyGeocodeResult = (
     nextCoordinates: GoogleLatLngLiteral,
     label: string,
-    components: GoogleAddressComponent[] | undefined,
+    components: Parameters<typeof parseAddressDetails>[0],
   ) => {
     setPredictions([]);
     setIsPredictionPanelOpen(false);
     setQuery(label);
     setMapOpenState(true);
     syncMarker(nextCoordinates);
-    onSelectLocation(
-      nextCoordinates,
-      label,
-      parseAddressDetails(components, label),
-    );
+    const details = parseAddressDetails(components, label);
+    if (requireStructuredAddress && !hasDeliverableGoogleAddress(details)) {
+      setSelectionError(t("incompleteAddress"));
+      return;
+    }
+    setSelectionError("");
+    onSelectLocation(nextCoordinates, label, details);
   };
 
   const handleAddressSearch = () => {
@@ -417,9 +380,12 @@ export function AddressLocationPicker({
     if (!googleMaps || trimmedQuery.length < MIN_QUERY_LENGTH) return;
 
     setIsGeocodingQuery(true);
+    setSelectionError("");
+    const detailsToken = requestGuardRef.current.beginDetails();
     const geocoder = new googleMaps.maps.Geocoder();
 
     geocoder.geocode({ address: trimmedQuery }, (results, geocoderStatus) => {
+      if (!requestGuardRef.current.isLatestDetails(detailsToken)) return;
       setIsGeocodingQuery(false);
 
       const firstResult = results?.[0];
@@ -431,6 +397,7 @@ export function AddressLocationPicker({
         !location
       ) {
         setIsPredictionPanelOpen(false);
+        setSelectionError(t("selectionUnavailable"));
         return;
       }
 
@@ -451,40 +418,25 @@ export function AddressLocationPicker({
     setPredictions([]);
     setIsPredictionPanelOpen(false);
     setQuery(prediction.description);
+    setSelectionError("");
+    const detailsToken = requestGuardRef.current.beginDetails();
 
-    const placesService = new googleMaps.maps.places.PlacesService(
-      document.createElement("div"),
-    );
-    placesService.getDetails(
-      {
-        placeId: prediction.place_id,
-        fields: ["address_components", "formatted_address", "geometry"],
-      },
-      (place, placeStatus) => {
-        const location = place?.geometry?.location;
+    void resolveGooglePlacePrediction(googleMaps, prediction).then((result) => {
+      if (!requestGuardRef.current.isLatestDetails(detailsToken)) return;
+      if (result.status === "unavailable") {
+        setSelectionError(t("selectionUnavailable"));
+        return;
+      }
+      if (
+        requireStructuredAddress &&
+        !hasDeliverableGoogleAddress(result.details)
+      ) {
+        setSelectionError(t("incompleteAddress"));
+        return;
+      }
 
-        if (
-          placeStatus !== googleMaps.maps.places.PlacesServiceStatus.OK ||
-          !location
-        ) {
-          return;
-        }
-
-        const nextCoordinates = {
-          lat: location.lat(),
-          lng: location.lng(),
-        };
-
-        onSelectLocation(
-          nextCoordinates,
-          place.formatted_address ?? prediction.description,
-          parseAddressDetails(
-            place.address_components,
-            place.formatted_address ?? prediction.description,
-          ),
-        );
-      },
-    );
+      onSelectLocation(result.coordinates, result.label, result.details);
+    });
   };
 
   const unavailableCopy =
@@ -505,6 +457,8 @@ export function AddressLocationPicker({
             type="text"
             value={query}
             onChange={(event) => {
+              requestGuardRef.current.recordManualEdit();
+              setSelectionError("");
               setQuery(event.target.value);
               setIsPredictionPanelOpen(true);
             }}
@@ -625,6 +579,12 @@ export function AddressLocationPicker({
       {unavailableCopy && status !== "ready" && status !== "loading" ? (
         <p className="rounded-xl bg-[#F9FAFB] px-4 py-3 text-xs leading-5 text-[#6B7280]">
           {unavailableCopy}
+        </p>
+      ) : null}
+
+      {selectionError ? (
+        <p role="alert" className="text-sm font-medium text-red-700">
+          {selectionError}
         </p>
       ) : null}
 

@@ -4,9 +4,9 @@ import { Loader2, MapPin, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { parseAddressDetails } from "@/components/common/branch-selector/AddressLocationPicker";
 import { AddressAutocompleteRequestGuard } from "@/components/common/branch-selector/address-autocomplete-request-guard";
 import { useGoogleMaps } from "@/hooks/useGoogleMaps";
+import { resolveGooglePlacePrediction } from "@/lib/google-place-resolution";
 import type {
   GoogleAddressDetails,
   GoogleLatLngLiteral,
@@ -27,6 +27,7 @@ type AddressAutocompleteInputProps = {
   className?: string;
   autoComplete?: string;
   ariaLabel?: string;
+  requestScope?: string;
 };
 
 const MIN_QUERY_LENGTH = 3;
@@ -43,6 +44,7 @@ export function AddressAutocompleteInput({
   className,
   autoComplete,
   ariaLabel,
+  requestScope = "default",
 }: AddressAutocompleteInputProps) {
   const t = useTranslations("locationPicker");
   const { googleMaps, isReady } = useGoogleMaps();
@@ -55,6 +57,12 @@ export function AddressAutocompleteInput({
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [selectionError, setSelectionError] = useState("");
+
+  useEffect(() => {
+    requestGuardRef.current.setScope(requestScope);
+    setSelectionError("");
+  }, [requestScope]);
 
   useEffect(() => {
     if (value !== lastValueRef.current) {
@@ -134,38 +142,25 @@ export function AddressAutocompleteInput({
     setOpen(false);
     setPredictions([]);
     setActiveIndex(-1);
+    setSelectionError("");
     const detailsToken = requestGuardRef.current.beginDetails();
     pendingSelectionValueRef.current = prediction.description;
     onChange(prediction.description);
-    const service = new googleMaps.maps.places.PlacesService(
-      document.createElement("div"),
-    );
-    service.getDetails(
-      {
-        placeId: prediction.place_id,
-        fields: ["address_components", "formatted_address", "geometry"],
-      },
-      (place, status) => {
-        if (
-          !requestGuardRef.current.isLatestDetails(detailsToken)
-        ) {
-          return;
-        }
-        const location = place?.geometry?.location;
-        if (
-          status !== googleMaps.maps.places.PlacesServiceStatus.OK ||
-          !location
-        ) {
-          return;
-        }
-        const label = place.formatted_address ?? prediction.description;
-        onSelect(
-          { lat: location.lat(), lng: location.lng() },
-          label,
-          parseAddressDetails(place.address_components, label),
+    void resolveGooglePlacePrediction(googleMaps, prediction).then((result) => {
+      if (!requestGuardRef.current.isLatestDetails(detailsToken)) return;
+      if (result.status !== "resolved") {
+        pendingSelectionValueRef.current = null;
+        onChange("");
+        setSelectionError(
+          result.status === "incomplete"
+            ? t("incompleteAddress")
+            : t("selectionUnavailable"),
         );
-      },
-    );
+        return;
+      }
+
+      onSelect(result.coordinates, result.label, result.details);
+    });
   };
 
   return (
@@ -177,6 +172,7 @@ export function AddressAutocompleteInput({
         value={value}
         onChange={(event) => {
           requestGuardRef.current.recordManualEdit();
+          setSelectionError("");
           onChange(event.target.value);
           setActiveIndex(-1);
           setOpen(true);
@@ -205,6 +201,8 @@ export function AddressAutocompleteInput({
         aria-autocomplete="list"
         aria-expanded={open && (loading || predictions.length > 0)}
         aria-controls={listboxId}
+        aria-invalid={Boolean(selectionError)}
+        aria-describedby={selectionError ? listboxId + "-error" : undefined}
         aria-activedescendant={
           activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined
         }
@@ -240,6 +238,15 @@ export function AddressAutocompleteInput({
             ))
           )}
         </div>
+      ) : null}
+      {selectionError ? (
+        <p
+          id={listboxId + "-error"}
+          role="alert"
+          className="mt-2 text-sm font-medium text-red-700"
+        >
+          {selectionError}
+        </p>
       ) : null}
     </div>
   );

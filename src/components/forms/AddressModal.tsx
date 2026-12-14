@@ -178,6 +178,11 @@ export function AddressModal({
     [setValue],
   );
 
+  const invalidateCoordinates = useCallback(() => {
+    setAddressValue("lat", "");
+    setAddressValue("lng", "");
+  }, [setAddressValue]);
+
   const handleLocationSelect = useCallback(
     (
       coordinates: GoogleLatLngLiteral,
@@ -196,27 +201,12 @@ export function AddressModal({
       const state = details?.state?.trim() || "";
       const country = details?.country?.trim() || "";
 
-      if (street) {
-        setAddressValue("street", street);
-      }
-
+      setAddressValue("street", street);
       setAddressValue("houseNumber", houseNumber);
-
-      if (postalCode) {
-        setAddressValue("postalCode", postalCode);
-      }
-
-      if (city) {
-        setAddressValue("city", city);
-      }
-
-      if (state) {
-        setAddressValue("state", state);
-      }
-
-      if (country) {
-        setAddressValue("country", country);
-      }
+      setAddressValue("postalCode", postalCode);
+      setAddressValue("city", city);
+      setAddressValue("state", state);
+      setAddressValue("country", country);
 
       setLocationPickerOpen(false);
     },
@@ -522,10 +512,17 @@ export function AddressModal({
                           value={selectedStreet}
                           onChange={(value) => {
                             setAddressValue("street", value);
+                            setAddressValue("houseNumber", "");
+                            setAddressValue("postalCode", "");
+                            setAddressValue("city", "");
+                            setAddressValue("state", "");
+                            setAddressValue("country", "");
+                            setAddressValue("area", "");
                             setAddressValue("lat", "");
                             setAddressValue("lng", "");
                           }}
                           onSelect={handleLocationSelect}
+                          requestScope={String(editData?.id ?? "new-address")}
                           placeholder={t("streetPlaceholder")}
                           autoComplete="section-address shipping address-line1"
                           ariaLabel={t("streetAddress")}
@@ -544,7 +541,7 @@ export function AddressModal({
                         </label>
                         <Input
                           placeholder={t("houseNumberPlaceholder")}
-                          {...register("houseNumber")}
+                          {...register("houseNumber", { onChange: invalidateCoordinates })}
                           className={INPUT_BASE_CLASS}
                         />
                       </div>
@@ -557,7 +554,7 @@ export function AddressModal({
                         </label>
                         <Input
                           placeholder={t("postalCodePlaceholder")}
-                          {...register("postalCode")}
+                          {...register("postalCode", { onChange: invalidateCoordinates })}
                           className={INPUT_BASE_CLASS}
                         />
                         {errors.postalCode?.message ? (
@@ -571,7 +568,7 @@ export function AddressModal({
                         <label className={LABEL_TEXT_CLASS}>{t("city")}</label>
                         <Input
                           placeholder={t("cityPlaceholder")}
-                          {...register("city")}
+                          {...register("city", { onChange: invalidateCoordinates })}
                           className={INPUT_BASE_CLASS}
                         />
                         {errors.city?.message ? (
@@ -587,7 +584,7 @@ export function AddressModal({
                         <label className={LABEL_TEXT_CLASS}>{t("state")}</label>
                         <Input
                           placeholder={t("statePlaceholder")}
-                          {...register("state")}
+                          {...register("state", { onChange: invalidateCoordinates })}
                           className={INPUT_BASE_CLASS}
                         />
                         {errors.state?.message ? (
@@ -603,7 +600,7 @@ export function AddressModal({
                         </label>
                         <Input
                           placeholder={t("countryPlaceholder")}
-                          {...register("country")}
+                          {...register("country", { onChange: invalidateCoordinates })}
                           className={INPUT_BASE_CLASS}
                         />
                         {errors.country?.message ? (
@@ -649,6 +646,8 @@ export function AddressModal({
                     onSelectLocation={handleLocationSelect}
                     isLocating={locating}
                     compact={false}
+                    requireStructuredAddress
+                    requestScope={String(editData?.id ?? "new-address")}
                     showSelectedLabel
                     mapOpen
                     onMapOpenChange={setLocationPickerOpen}
