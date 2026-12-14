@@ -57,7 +57,7 @@ const CustomerDealsSkeleton = ({ compact = false }: { compact?: boolean }) => {
         className={
           compact
             ? "h-[366px] w-full min-w-0 animate-pulse rounded-[22px] border border-[#EFE6DB] bg-[#FBFAF6] sm:min-w-[320px]"
-            : "h-[250px] min-w-[280px] animate-pulse rounded-[22px] bg-gray-100 sm:min-w-[320px]"
+            : "h-[300px] min-w-[280px] animate-pulse rounded-[22px] bg-gray-100 sm:min-w-[320px]"
         }
       />
     ));

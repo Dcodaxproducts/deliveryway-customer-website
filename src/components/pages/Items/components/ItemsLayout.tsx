@@ -515,9 +515,9 @@ export function ItemsLayout({
     });
   };
 
-  if (isMobileItemsViewport) {
-    return (
-      <div className="pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+  return (
+    <div className="mx-auto w-full max-w-[1440px] min-w-0 pb-[max(2.5rem,env(safe-area-inset-bottom))] lg:flex lg:gap-6 lg:px-8 lg:py-6 2xl:px-10">
+      <div className="lg:hidden">
         <MobileCategoryTabs
           categories={categories}
           loading={loadingCategories}
@@ -532,28 +532,10 @@ export function ItemsLayout({
             });
           }}
         />
-        <main className="px-4 pt-5">
-          <ItemsListing
-            activeSectionId={activeCategoryId}
-            sections={listingSections}
-            contentSource="category"
-            viewMode="onePage"
-            scrollTarget={scrollTarget}
-            onActiveCategoryChange={setActiveOnePageCategoryId}
-            currency={currency}
-            loading={loadingCategories}
-            sectionLoadFailed={categoryLoadFailed}
-            onRetrySections={handleRetryCategories}
-          />
-        </main>
       </div>
-    );
-  }
 
-  return (
-    <div className="mx-auto hidden w-full max-w-[1440px] min-w-0 flex-col gap-6 px-5 py-6 lg:flex lg:flex-row lg:items-start lg:px-8 2xl:px-10">
       {/* SIDEBAR */}
-      <aside className="w-full min-w-0 shrink-0 lg:sticky lg:top-[var(--storefront-sticky-offset)] lg:w-[260px] lg:self-start lg:transition-[top] lg:duration-300 lg:ease-out xl:w-[280px] motion-reduce:transition-none">
+      <aside className="hidden min-w-0 shrink-0 lg:sticky lg:top-[var(--storefront-sticky-offset)] lg:block lg:w-[260px] lg:self-start lg:transition-[top] lg:duration-300 lg:ease-out xl:w-[280px] motion-reduce:transition-none">
         <CategorySidebar
           activeCategoryId={activeSectionId}
           categories={activeSections}
@@ -575,7 +557,7 @@ export function ItemsLayout({
       </aside>
 
       {/* ITEMS */}
-      <main className="min-w-0 flex-1">
+      <main className="min-w-0 flex-1 pt-5 lg:pt-0">
         <section id="deals">
           <CustomerDealsSection
             deals={dealsQuery.deals}
@@ -592,24 +574,30 @@ export function ItemsLayout({
           />
         </section>
 
-        <ItemsListing
-          activeSectionId={activeSectionId}
-          sections={listingSections}
-          contentSource={contentSource}
-          viewMode={viewMode}
-          scrollTarget={scrollTarget}
-          onActiveCategoryChange={
-            contentSource === "menu"
-              ? setActiveOnePageMenuId
-              : setActiveOnePageCategoryId
-          }
-          currency={currency}
-          loading={loadingSections}
-          sectionLoadFailed={
-            contentSource === "category" && categoryLoadFailed
-          }
-          onRetrySections={handleRetryCategories}
-        />
+        <div className="px-4 lg:px-0">
+          <ItemsListing
+            activeSectionId={
+              isMobileItemsViewport ? activeCategoryId : activeSectionId
+            }
+            sections={listingSections}
+            contentSource={isMobileItemsViewport ? "category" : contentSource}
+            viewMode={isMobileItemsViewport ? "onePage" : viewMode}
+            scrollTarget={scrollTarget}
+            onActiveCategoryChange={
+              isMobileItemsViewport || contentSource === "category"
+                ? setActiveOnePageCategoryId
+                : setActiveOnePageMenuId
+            }
+            currency={currency}
+            loading={isMobileItemsViewport ? loadingCategories : loadingSections}
+            sectionLoadFailed={
+              isMobileItemsViewport
+                ? categoryLoadFailed
+                : contentSource === "category" && categoryLoadFailed
+            }
+            onRetrySections={handleRetryCategories}
+          />
+        </div>
       </main>
     </div>
   );
