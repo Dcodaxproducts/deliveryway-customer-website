@@ -14,7 +14,10 @@ const translator = (messages: { checkout: unknown }) => (key: string) => {
 describe("resolveCheckoutErrorMessage", () => {
   it("uses the approved German delivery-area wording", () => {
     expect(de.checkout.errors.outsideDeliveryArea).toBe(
-      "Leider ist die Adresse außerhalb unseres Liefergebiets.",
+      "Adresse außerhalb des Liefergebiets. Bitte andere Adresse wählen oder auf Abholung wechseln",
+    );
+    expect(en.checkout.errors.outsideDeliveryArea).toBe(
+      "We cannot deliver to this address. Choose another address or switch to pickup.",
     );
   });
 
@@ -32,6 +35,8 @@ describe("resolveCheckoutErrorMessage", () => {
 
   it.each([
     ["Delivery address is outside branch delivery zones", "errors.outsideDeliveryArea"],
+    ["Delivery address is outside branch delivery radius", "errors.outsideDeliveryArea"],
+    ["We cannot deliver to this address. Choose another address or switch to pickup.", "errors.outsideDeliveryArea"],
     ["Delivery address is required", "errors.missingDeliveryAddress"],
     ["Delivery address must include lat/lng", "errors.incompleteDeliveryAddress"],
     ["Branch delivery zones are not configured", "errors.deliveryConfigurationUnavailable"],

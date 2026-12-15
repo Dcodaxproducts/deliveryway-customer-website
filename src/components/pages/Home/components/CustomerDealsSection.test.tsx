@@ -80,6 +80,8 @@ describe("CustomerDealsSection", () => {
     expect((html.match(/<article/g) ?? [])).toHaveLength(1);
     expect(html).toContain('data-slot="carousel-item"');
     expect(html).toContain("min-w-0");
+    expect(html).toContain("sm:basis-[390px]");
+    expect(html).not.toContain("md:basis-[48%]");
   });
 
   it("excludes inactive status records while retaining current active deals", () => {

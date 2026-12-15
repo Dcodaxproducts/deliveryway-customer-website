@@ -211,7 +211,7 @@
       "addressCheckFailed": "Ihre gespeicherten Adressen konnten nicht geprüft werden. Bitte versuchen Sie es erneut.",
       "addressNotRecognized": "Die eingegebene Adresse konnte nicht eindeutig gefunden werden. Bitte wählen Sie eine passende Adresse aus.",
       "checkingDeliveryAddress": "Adresse wird geprüft...",
-      "outsideDeliveryArea": "Leider ist die Adresse außerhalb unseres Liefergebiets.",
+      "outsideDeliveryArea": "Adresse außerhalb des Liefergebiets. Bitte andere Adresse wählen oder auf Abholung wechseln",
       "selectDeliveryMapFirst": "Bitte wählen Sie zuerst Ihren Lieferstandort auf der Karte aus.",
       "completeDeliveryAddress": "Geben Sie Straße, Hausnummer, Postleitzahl und Ort ein, bevor Sie fortfahren.",
       "street": "Straße",
@@ -1076,7 +1076,7 @@
     "clearCart": "Warenkorb leeren",
     "backendError": "Backend-Fehler",
     "errors": {
-      "outsideDeliveryArea": "Leider ist die Adresse außerhalb unseres Liefergebiets.",
+      "outsideDeliveryArea": "Adresse außerhalb des Liefergebiets. Bitte andere Adresse wählen oder auf Abholung wechseln",
       "missingDeliveryAddress": "Fügen Sie eine Lieferadresse hinzu, bevor Sie fortfahren.",
       "incompleteDeliveryAddress": "Vervollständigen Sie Straße, Hausnummer, Ort und Postleitzahl und bestätigen Sie dann die Kartenposition.",
       "deliveryConfigurationUnavailable": "Die Lieferung kann für diese Adresse derzeit nicht berechnet werden. Wählen Sie Abholung oder kontaktieren Sie das Restaurant.",

@@ -37,7 +37,7 @@ export const CHECKOUT_ERROR_CODE_KEYS = {
 const MESSAGE_KEYS: Array<{ pattern: RegExp; key: string }> = [
   {
     pattern:
-      /outside (?:branch delivery zone(?:s| bands)?|the restaurant[’']s delivery area)|postal code is not serviceable/i,
+      /outside (?:branch delivery (?:radius|zone(?:s| bands)?)|the restaurant[’']s delivery area)|postal code is not serviceable|we cannot deliver to this address/i,
     key: "errors.outsideDeliveryArea",
   },
   {

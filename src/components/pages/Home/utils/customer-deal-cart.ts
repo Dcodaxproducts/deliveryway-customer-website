@@ -12,6 +12,7 @@ export type DealScopedItemCustomizationState =
 const CUSTOMIZATION_FIELDS = [
   "variations",
   "modifierGroups",
+  "categoryModifierGroups",
   "modifiers",
   "modifierLinks",
 ] as const;
@@ -101,7 +102,13 @@ const supportsDealIdCartPayload = (item: CustomerDealMenuItem) =>
   item.isDealMenuItem === true;
 
 export const hasDealMenuItemModifierOptions = (item: CustomerDealMenuItem) =>
-  hasOptions(item.modifierGroups) || hasOptions(item.modifiers) || hasOptions(item.modifierLinks);
+  hasOptions(item.modifierGroups) ||
+  hasOptions(item.categoryModifierGroups) ||
+  hasOptions(item.modifiers) ||
+  hasOptions(item.modifierLinks) ||
+  hasOptions(item.category?.modifierGroups) ||
+  hasOptions(item.category?.categoryModifierGroups) ||
+  hasOptions(item.category?.modifierLinks);
 
 export const canSelectFlexibleDealItem = (item: CustomerDealMenuItem) =>
   canAutoAddDealItem(item) || isDealMenuItemCustomizable(item);
@@ -116,8 +123,12 @@ export const getDealScopedItemCustomizationState = (
     toNumber(item.minSelect, 0) > 0 ||
     toNumber(item.minQuantity, 0) > 0 ||
     hasRequiredOptionRecords(item.modifierGroups) ||
+    hasRequiredOptionRecords(item.categoryModifierGroups) ||
     hasRequiredOptionRecords(item.modifiers) ||
-    hasRequiredOptionRecords(item.modifierLinks)
+    hasRequiredOptionRecords(item.modifierLinks) ||
+    hasRequiredOptionRecords(item.category?.modifierGroups) ||
+    hasRequiredOptionRecords(item.category?.categoryModifierGroups) ||
+    hasRequiredOptionRecords(item.category?.modifierLinks)
   ) {
     return "REQUIRES_MODIFIERS";
   }

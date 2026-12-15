@@ -89,73 +89,123 @@ export const getDealChooserModifierName = (modifier: DealChooserModifier) =>
 export const getDealChooserModifierGroups = (
   item: CustomerDealMenuItem | null
 ): DealChooserModifierGroup[] => {
-  if (Array.isArray(item?.modifierGroups) && item.modifierGroups.length > 0) {
-    return item.modifierGroups.filter(isRecord).map((group) => ({
-      id: group.id as string | number | null | undefined,
-      name: typeof group.name === "string" ? group.name : null,
-      selectionType: typeof group.selectionType === "string" ? group.selectionType : null,
-      minSelect: typeof group.minSelect === "string" || typeof group.minSelect === "number" ? group.minSelect : null,
-      maxSelect: typeof group.maxSelect === "string" || typeof group.maxSelect === "number" ? group.maxSelect : null,
-      modifiers: Array.isArray(group.modifiers)
-        ? group.modifiers.filter(isRecord).map((modifier) => ({
-            ...modifier,
-            id: modifier.id as string | number | null | undefined,
-            name: typeof modifier.name === "string" ? modifier.name : null,
-            priceDelta: typeof modifier.priceDelta === "string" || typeof modifier.priceDelta === "number" ? modifier.priceDelta : null,
-          }))
-        : [],
-    }));
-  }
+  if (!item) return [];
 
-  const linkedGroups = new Map<string, DealChooserModifierGroup>();
+  const groups = new Map<string, DealChooserModifierGroup>();
+  const addGroup = (candidate: Record<string, unknown>) => {
+    const nestedGroup = isRecord(candidate.modifierGroup)
+      ? candidate.modifierGroup
+      : candidate;
+    if (nestedGroup.isActive === false) return;
 
-  if (Array.isArray(item?.modifierLinks)) {
-    item.modifierLinks.filter(isRecord).forEach((link) => {
-      const groupId = getDealChooserId(link.modifierGroupId);
-      const modifier = isRecord(link.modifier) ? link.modifier : null;
-      const modifierId = getDealChooserId(link.modifierId || modifier?.id);
+    const groupId = getDealChooserId(nestedGroup.id || candidate.modifierGroupId);
+    if (!groupId) return;
 
-      if (!groupId || !modifierId) return;
+    const directModifiers = Array.isArray(nestedGroup.modifiers)
+      ? nestedGroup.modifiers.filter(isRecord)
+      : [];
+    const linkedModifiers = Array.isArray(nestedGroup.modifierLinks)
+      ? nestedGroup.modifierLinks
+          .filter(isRecord)
+          .map((link) => (isRecord(link.modifier) ? link.modifier : link))
+      : [];
+    const modifiersById = new Map<string, DealChooserModifier>();
 
-      const currentGroup = linkedGroups.get(groupId) || {
-        id: groupId,
-        name: "Options",
-        selectionType: "MULTIPLE",
-        minSelect: 0,
-        maxSelect: null,
-        modifiers: [],
-      };
+    for (const modifier of [...directModifiers, ...linkedModifiers]) {
+      if (modifier.isActive === false) continue;
+      const modifierId = getDealChooserId(
+        modifier.id || modifier.modifierId,
+      );
+      if (!modifierId) continue;
 
-      currentGroup.modifiers = [
-        ...(currentGroup.modifiers || []),
-        {
-          ...modifier,
-          id: modifierId,
-          name: typeof modifier?.name === "string" ? modifier.name : "Option",
-          modifierGroupId: groupId,
-          priceDelta: typeof modifier?.priceDelta === "string" || typeof modifier?.priceDelta === "number" ? modifier.priceDelta : null,
-        },
-      ];
-      linkedGroups.set(groupId, currentGroup);
+      modifiersById.set(modifierId, {
+        ...modifier,
+        id: modifierId,
+        modifierGroupId: groupId,
+        name:
+          typeof modifier.name === "string"
+            ? modifier.name
+            : typeof modifier.displayText === "string"
+              ? modifier.displayText
+              : "Option",
+        priceDelta:
+          typeof modifier.priceDelta === "string" ||
+          typeof modifier.priceDelta === "number"
+            ? modifier.priceDelta
+            : null,
+      });
+    }
+
+    const existing = groups.get(groupId);
+    const existingModifiers = new Map(
+      (existing?.modifiers ?? []).map((modifier) => [
+        getDealChooserId(modifier.id),
+        modifier,
+      ]),
+    );
+    modifiersById.forEach((modifier, modifierId) =>
+      existingModifiers.set(modifierId, modifier),
+    );
+    const rawMinSelect =
+      nestedGroup.minSelect ?? (nestedGroup.isRequired === true ? 1 : 0);
+    const rawMaxSelect = nestedGroup.maxSelect;
+    const inferredSingle =
+      getDealChooserNumber(rawMinSelect, 0) === 1 &&
+      getDealChooserNumber(rawMaxSelect, 0) === 1;
+
+    groups.set(groupId, {
+      id: groupId,
+      name:
+        typeof nestedGroup.name === "string"
+          ? nestedGroup.name
+          : existing?.name || "Options",
+      selectionType:
+        nestedGroup.selectionType === "SINGLE" || inferredSingle
+          ? "SINGLE"
+          : existing?.selectionType || "MULTIPLE",
+      minSelect:
+        typeof rawMinSelect === "string" || typeof rawMinSelect === "number"
+          ? rawMinSelect
+          : existing?.minSelect ?? 0,
+      maxSelect:
+        typeof rawMaxSelect === "string" || typeof rawMaxSelect === "number"
+          ? rawMaxSelect
+          : existing?.maxSelect ?? null,
+      modifiers: Array.from(existingModifiers.values()),
     });
-  }
+  };
 
-  if (linkedGroups.size > 0) {
-    return Array.from(linkedGroups.values());
-  }
+  const groupSources = [
+    item.modifierGroups,
+    item.categoryModifierGroups,
+    item.category?.modifierGroups,
+    item.category?.categoryModifierGroups,
+  ];
+  groupSources.forEach((source) =>
+    (source ?? []).filter(isRecord).forEach(addGroup),
+  );
 
-  const directModifiers = Array.isArray(item?.modifiers)
-    ? item.modifiers.filter(isRecord)
-    : [];
-  const directModifierGroups = new Map<string, DealChooserModifierGroup>();
+  const itemAndCategoryLinks = [
+    ...(item.modifierLinks ?? []),
+    ...(item.category?.modifierLinks ?? []),
+  ].filter(isRecord);
+  itemAndCategoryLinks.forEach((link) => {
+    if (isRecord(link.modifierGroup)) addGroup(link);
+  });
 
-  directModifiers.forEach((modifier) => {
-    const groupId = getDealChooserId(modifier.modifierGroupId);
-    const modifierId = getDealChooserId(modifier.id);
+  const standaloneModifiers = [
+    ...(item.modifiers ?? []),
+    ...itemAndCategoryLinks.filter((link) => !isRecord(link.modifierGroup)),
+  ].filter(isRecord);
+  standaloneModifiers.forEach((entry) => {
+    const modifier = isRecord(entry.modifier) ? entry.modifier : entry;
+    const groupId = getDealChooserId(
+      entry.modifierGroupId || modifier.modifierGroupId,
+    );
+    const modifierId = getDealChooserId(entry.modifierId || modifier.id);
+    if (!groupId || !modifierId || modifier.isActive === false) return;
 
-    if (!groupId || !modifierId) return;
-
-    const currentGroup = directModifierGroups.get(groupId) || {
+    const existing = groups.get(groupId) || {
       id: groupId,
       name: "Options",
       selectionType: "MULTIPLE",
@@ -163,21 +213,29 @@ export const getDealChooserModifierGroups = (
       maxSelect: null,
       modifiers: [],
     };
-
-    currentGroup.modifiers = [
-      ...(currentGroup.modifiers || []),
-      {
-        ...modifier,
-        id: modifierId,
-        name: typeof modifier.name === "string" ? modifier.name : "Option",
-        modifierGroupId: groupId,
-        priceDelta: typeof modifier.priceDelta === "string" || typeof modifier.priceDelta === "number" ? modifier.priceDelta : null,
-      },
-    ];
-    directModifierGroups.set(groupId, currentGroup);
+    if (!(existing.modifiers ?? []).some(({ id }) => getDealChooserId(id) === modifierId)) {
+      existing.modifiers = [
+        ...(existing.modifiers ?? []),
+        {
+          ...modifier,
+          id: modifierId,
+          modifierGroupId: groupId,
+          name:
+            typeof modifier.name === "string" ? modifier.name : "Option",
+          priceDelta:
+            typeof modifier.priceDelta === "string" ||
+            typeof modifier.priceDelta === "number"
+              ? modifier.priceDelta
+              : null,
+        },
+      ];
+    }
+    groups.set(groupId, existing);
   });
 
-  return Array.from(directModifierGroups.values());
+  return Array.from(groups.values()).filter(
+    (group) => (group.modifiers?.length ?? 0) > 0,
+  );
 };
 
 export const getSelectedModifiersByGroup = (

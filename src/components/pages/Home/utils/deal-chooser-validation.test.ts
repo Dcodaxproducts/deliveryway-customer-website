@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildDealCartItemPayload,
+  getDealChooserModifierGroups,
   getDealChooserModifierPrice,
   getDealChooserSelectedModifiersTotal,
   getSelectedModifiersByGroup,
@@ -111,6 +112,87 @@ describe("deal chooser validation", () => {
         configuration: { menuItemId: "pizza", modifierSelections: [] },
       }).groupErrors
     ).toEqual({});
+  });
+
+  it("normalizes required and optional groups from category payloads", () => {
+    const item: CustomerDealMenuItem = {
+      id: "pizza",
+      name: "Pizza",
+      category: {
+        id: "pizza-category",
+        categoryModifierGroups: [
+          {
+            id: "required-toppings",
+            name: "Required toppings",
+            isRequired: true,
+            maxSelect: 2,
+            modifierLinks: [
+              {
+                modifierId: "cheese",
+                modifier: { id: "cheese", name: "Cheese", priceDelta: 1.5 },
+              },
+            ],
+          },
+        ],
+        modifierLinks: [
+          {
+            id: "optional-link",
+            modifierGroup: {
+              id: "optional-toppings",
+              name: "Optional toppings",
+              selectionType: "MULTIPLE",
+              minSelect: 0,
+              maxSelect: 2,
+              modifiers: [{ id: "onion", name: "Onion", priceDelta: 0.5 }],
+            },
+          },
+        ],
+      },
+    };
+
+    const groups = getDealChooserModifierGroups(item);
+    expect(groups.map(({ id }) => id)).toEqual([
+      "required-toppings",
+      "optional-toppings",
+    ]);
+    expect(groups[0]).toMatchObject({ minSelect: 1, maxSelect: 2 });
+    expect(groups[0].modifiers?.[0]).toMatchObject({
+      id: "cheese",
+      name: "Cheese",
+      priceDelta: 1.5,
+    });
+
+    const configuration: DealChooserItemConfiguration = {
+      menuItemId: "pizza",
+      modifierSelections: [
+        {
+          modifierGroupId: "required-toppings",
+          modifiers: [{ modifierId: "cheese", quantity: 1 }],
+        },
+        {
+          modifierGroupId: "optional-toppings",
+          modifiers: [{ modifierId: "onion", quantity: 2 }],
+        },
+      ],
+    };
+    expect(
+      validateDealChooserItemConfiguration({
+        deal: flexibleDeal,
+        item,
+        configuration,
+      }).groupErrors,
+    ).toEqual({});
+    expect(
+      getDealChooserSelectedModifiersTotal({ item, configuration }),
+    ).toBe(2.5);
+    expect(
+      buildDealCartItemPayload({
+        deal: flexibleDeal,
+        item,
+        branchId: "branch-1",
+        configuration,
+      }).modifierSelections,
+    ).toEqual(configuration.modifierSelections);
   });
 
   it("keeps only one modifier for SINGLE groups", () => {

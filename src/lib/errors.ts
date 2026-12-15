@@ -53,3 +53,31 @@ export const getApiErrorMessage = (error: unknown, fallback = "Something went wr
 
   return fallback;
 };
+
+export const getApiErrorCode = (error: unknown): string | undefined => {
+  if (!isRecord(error)) return undefined;
+
+  const directCode = getStringProperty(error, "code");
+  if (directCode) return directCode;
+
+  if (isRecord(error.error)) {
+    const nestedCode = getStringProperty(error.error, "code");
+    if (nestedCode) return nestedCode;
+  }
+
+  if (isRecord(error.response)) {
+    const responseCode = getStringProperty(error.response, "code");
+    if (responseCode) return responseCode;
+
+    if (isRecord(error.response.data)) {
+      const responseDataCode = getStringProperty(error.response.data, "code");
+      if (responseDataCode) return responseDataCode;
+
+      if (isRecord(error.response.data.error)) {
+        return getStringProperty(error.response.data.error, "code");
+      }
+    }
+  }
+
+  return undefined;
+};

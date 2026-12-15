@@ -226,6 +226,45 @@ describe("getCustomerDeals", () => {
     expect(response.deals[0].scopeMenuItems[0].hasConfigurableOptions).toBe(true);
   });
 
+  it("preserves item and category modifier groups used by the deal chooser", () => {
+    const response = normalizeCustomerDealsResponse([
+      {
+        id: "customizable-deal",
+        dealSelectionMode: "FLEXIBLE_ITEMS",
+        dealRequiredQuantity: 1,
+        discountValue: 20,
+        scopeMenuItems: [
+          {
+            id: "pizza",
+            name: "Pizza",
+            modifierPriceOverrides: [
+              { modifierId: "cheese", priceDelta: "1.5" },
+            ],
+            categoryModifierGroups: [
+              { id: "sauce", minSelect: 1, modifiers: [] },
+            ],
+            category: {
+              id: "pizza-category",
+              name: "Pizza",
+              modifierGroups: [{ id: "toppings", modifiers: [] }],
+              categoryModifierGroups: [
+                { id: "crust", minSelect: 1, modifiers: [] },
+              ],
+              modifierLinks: [{ id: "category-link" }],
+            },
+          },
+        ],
+      },
+    ]);
+
+    const item = response.deals[0].scopeMenuItems[0];
+    expect(item.modifierPriceOverrides).toHaveLength(1);
+    expect(item.categoryModifierGroups).toHaveLength(1);
+    expect(item.category?.modifierGroups).toHaveLength(1);
+    expect(item.category?.categoryModifierGroups).toHaveLength(1);
+    expect(item.category?.modifierLinks).toHaveLength(1);
+  });
+
   it("normalizes category ids into minimal category records", () => {
     const response = normalizeCustomerDealsResponse([
       {

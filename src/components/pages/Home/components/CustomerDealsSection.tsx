@@ -699,7 +699,7 @@ export const CustomerDealsSection = ({
           {activeDeals.map((deal, index) => (
             <CarouselItem
               key={deal.id}
-              className="flex basis-[92%] pl-5 sm:basis-[62%] md:basis-[48%] xl:basis-1/3 2xl:basis-1/4"
+              className="flex basis-[min(92%,390px)] pl-5 sm:basis-[390px]"
             >
               <CustomerDealCard
                 deal={deal}

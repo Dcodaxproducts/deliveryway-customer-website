@@ -176,6 +176,12 @@ const normalizeMenuItemCategory = (
     id: getString(value.id),
     name: getString(value.name),
     imageUrl: getNullableString(value.imageUrl),
+    variations: normalizeUnknownArray(value.variations) ?? [],
+    variationLinks: normalizeUnknownArray(value.variationLinks) ?? [],
+    modifierGroups: normalizeUnknownArray(value.modifierGroups) ?? [],
+    categoryModifierGroups:
+      normalizeUnknownArray(value.categoryModifierGroups) ?? [],
+    modifierLinks: normalizeUnknownArray(value.modifierLinks) ?? [],
   };
 };
 
@@ -209,7 +215,13 @@ const normalizeMenuItems = (value: unknown): CustomerDealMenuItem[] => {
       discountedBasePrice: getStringOrNumber(item.discountedBasePrice),
       category: normalizeMenuItemCategory(item.category),
       variations: normalizeUnknownArray(item.variations) ?? [],
+      variationPriceOverrides:
+        normalizeUnknownArray(item.variationPriceOverrides) ?? [],
+      modifierPriceOverrides:
+        normalizeUnknownArray(item.modifierPriceOverrides) ?? [],
       modifierGroups: normalizeUnknownArray(item.modifierGroups) ?? [],
+      categoryModifierGroups:
+        normalizeUnknownArray(item.categoryModifierGroups) ?? [],
       modifiers: normalizeUnknownArray(item.modifiers) ?? [],
       modifierLinks: normalizeUnknownArray(item.modifierLinks) ?? [],
       supportsSplitPizza:

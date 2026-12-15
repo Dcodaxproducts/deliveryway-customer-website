@@ -187,11 +187,18 @@ export function DealChooserDrawer({
   const requiredQuantity = getDealRequiredSelectionCount(deal);
   const selectedCount = selectedMenuItemIds.length;
   const fixedItemIds = useMemo(
-    () =>
-      (deal?.scopeMenuItems ?? [])
+    () => {
+      const hasFixedScopedItems =
+        Boolean(deal && isFixedItemDeal(deal)) ||
+        (deal?.scopeCategoryRules?.length ?? 0) > 0;
+
+      if (!hasFixedScopedItems) return [];
+
+      return (deal?.scopeMenuItems ?? [])
         .map((item) => item.id.trim())
-        .filter(Boolean),
-    [deal?.scopeMenuItems],
+        .filter(Boolean);
+    },
+    [deal],
   );
   const fixedItemIdSet = useMemo(() => new Set(fixedItemIds), [fixedItemIds]);
   const selectedQuantityByItemId = useMemo(() => {

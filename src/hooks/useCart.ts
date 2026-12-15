@@ -16,7 +16,7 @@ import { queryKeys } from "@/config/query-keys";
 import { useDomainApi, type DomainApiHook } from "@/hooks/useDomainApi";
 import { useDomainContext } from "@/hooks/useDomainContext";
 import { dispatchCartChanged } from "@/lib/cart-events";
-import { getApiErrorMessage } from "@/lib/errors";
+import { getApiErrorCode, getApiErrorMessage } from "@/lib/errors";
 import { runWithGuestSessionRecovery } from "@/lib/guest-session";
 import type { OptimisticCartItem } from "@/lib/optimistic-cart";
 import {
@@ -646,7 +646,7 @@ export const useAddDealToCart = (branchId?: string | null) => {
       });
 
       if (!response || response.error || response.success === false) {
-        throw new Error(getApiErrorMessage(response, t("failedAddDealItem")));
+        throw response || new Error(t("failedAddDealItem"));
       }
 
       return response;
@@ -662,7 +662,10 @@ export const useAddDealToCart = (branchId?: string | null) => {
     onError: (error) => {
       toast.error(
         resolveCheckoutErrorMessage(
-          { message: getApiErrorMessage(error, "") },
+          {
+            code: getApiErrorCode(error),
+            message: getApiErrorMessage(error, ""),
+          },
           checkoutT,
           t("failedAddDeal"),
         ),
