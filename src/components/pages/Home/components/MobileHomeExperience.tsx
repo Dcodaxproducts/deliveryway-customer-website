@@ -244,7 +244,7 @@ export function MobileHomeExperience({
         toast.error(
           resolution.status === "unavailable"
             ? heroT("addressCheckFailed")
-            : heroT("addressNotRecognized"),
+            : heroT("outsideDeliveryArea"),
         );
         return;
       }

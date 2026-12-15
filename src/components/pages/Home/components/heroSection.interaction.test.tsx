@@ -141,6 +141,7 @@ vi.mock("@/lib/branch-selector", () => ({
 }));
 
 import { resolveExactDeliveryAddress } from "@/lib/delivery-address-confirmation";
+import { toast } from "sonner";
 import {
   setStoredHomeCheckoutTypePreference,
   setStoredHomeFulfillmentPreference,
@@ -205,6 +206,7 @@ describe("homepage first delivery-address confirmation", () => {
       label: "Katernberger Str. 7-9, 45327 Essen, Deutschland",
       address: { ...storedLocation.address },
     };
+    vi.clearAllMocks();
     vi.mocked(resolveExactDeliveryAddress).mockReset().mockImplementation(
       async () => testState.addressResolution as never,
     );
@@ -278,7 +280,9 @@ describe("homepage first delivery-address confirmation", () => {
     await expectActiveMode("deliveryPanelTitle");
   });
 
-  it("does not persist coordinates or Delivery after a manual city edit cannot be resolved", async () => {
+  it.each(["not-found", "ambiguous"] as const)(
+    "uses the delivery-area rejection after a manual city edit resolves as %s",
+    async (resolutionStatus) => {
     setStoredHomeFulfillmentPreference(
       { mode: "pickup" },
       {
@@ -300,7 +304,7 @@ describe("homepage first delivery-address confirmation", () => {
     });
     expect(within(dialog).getByTestId("picker-coordinate-identity").textContent).toBe("none");
     vi.mocked(resolveExactDeliveryAddress).mockResolvedValueOnce({
-      status: "not-found",
+      status: resolutionStatus,
     });
     fireEvent.click(
       within(dialog).getByRole("button", { name: "confirmDeliveryAddress" }),
@@ -309,11 +313,52 @@ describe("homepage first delivery-address confirmation", () => {
     await waitFor(() =>
       expect(localStorage.getItem("deliveryway:last-user-location")).toBeNull(),
     );
+    expect(toast.error).toHaveBeenLastCalledWith("outsideDeliveryArea");
     expect(screen.getByRole("dialog")).toBeTruthy();
     await expectActiveMode("pickupPanelTitle");
   });
 
-  it("rejects an exact address outside the canonical branch delivery area without persistence", async () => {
+  it("keeps infrastructure geocoding failures distinct from delivery rejection", async () => {
+    renderHero();
+
+    fireEvent.click(screen.getByRole("button", { name: "deliveryPanelTitle" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "select-map-location" }));
+    vi.mocked(resolveExactDeliveryAddress).mockResolvedValueOnce({
+      status: "unavailable",
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "confirmDeliveryAddress" }),
+    );
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenLastCalledWith("addressCheckFailed"),
+    );
+    expect(toast.error).not.toHaveBeenCalledWith("outsideDeliveryArea");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it.each([
+    ["radius", { mode: "RADIUS", radiusKm: 1 }],
+    [
+      "polygon",
+      {
+        mode: "ZONE",
+        zones: [
+          {
+            polygon: [
+              { lat: 52.51, lng: 13.39 },
+              { lat: 52.51, lng: 13.42 },
+              { lat: 52.54, lng: 13.42 },
+              { lat: 52.54, lng: 13.39 },
+            ],
+          },
+        ],
+      },
+    ],
+  ] as const)(
+    "rejects an exact address outside the canonical %s delivery area",
+    async (_coverageType, deliveryConfig) => {
     setStoredHomeFulfillmentPreference(
       { mode: "pickup" },
       {
@@ -328,7 +373,7 @@ describe("homepage first delivery-address confirmation", () => {
       address: { lat: 52.52, lng: 13.405 },
       settings: {
         allowedOrderTypes: ["DELIVERY", "TAKEAWAY"],
-        deliveryConfig: { mode: "RADIUS", radiusKm: 1 },
+        deliveryConfig,
       },
     });
 
@@ -342,6 +387,7 @@ describe("homepage first delivery-address confirmation", () => {
     await waitFor(() =>
       expect(localStorage.getItem("deliveryway:last-user-location")).toBeNull(),
     );
+    expect(toast.error).toHaveBeenLastCalledWith("outsideDeliveryArea");
     expect(screen.getByRole("dialog")).toBeTruthy();
     await expectActiveMode("pickupPanelTitle");
   });

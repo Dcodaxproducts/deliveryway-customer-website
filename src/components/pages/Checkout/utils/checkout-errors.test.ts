@@ -36,6 +36,8 @@ describe("resolveCheckoutErrorMessage", () => {
   it.each([
     ["Delivery address is outside branch delivery zones", "errors.outsideDeliveryArea"],
     ["Delivery address is outside branch delivery radius", "errors.outsideDeliveryArea"],
+    ["Delivery address is outside branch delivery zone bands", "errors.outsideDeliveryArea"],
+    ["Delivery address postal code is not serviceable for this branch", "errors.outsideDeliveryArea"],
     ["We cannot deliver to this address. Choose another address or switch to pickup.", "errors.outsideDeliveryArea"],
     ["Delivery address is required", "errors.missingDeliveryAddress"],
     ["Delivery address must include lat/lng", "errors.incompleteDeliveryAddress"],
@@ -53,6 +55,18 @@ describe("resolveCheckoutErrorMessage", () => {
   ])("maps legacy message %s without exposing it", (message, key) => {
     expect(resolveCheckoutErrorMessage({ code: "UNKNOWN", message }, translator(en))).toBe(translator(en)(key));
     expect(resolveCheckoutErrorMessage({ code: "UNKNOWN", message }, translator(de))).toBe(translator(de)(key));
+  });
+
+  it("does not turn genuine delivery infrastructure failures into an address rejection", () => {
+    expect(
+      resolveCheckoutErrorMessage(
+        { code: "DELIVERY_PROVIDER_UNAVAILABLE", message: "Delivery provider unavailable" },
+        translator(de),
+      ),
+    ).toBe(de.checkout.errors.deliveryProviderUnavailable);
+    expect(de.checkout.errors.deliveryProviderUnavailable).not.toBe(
+      de.checkout.errors.outsideDeliveryArea,
+    );
   });
 
   it("uses a localized safe fallback and never returns unknown server prose", () => {

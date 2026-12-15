@@ -9,6 +9,7 @@ const GUEST_FULFILLMENT_KEY =
   `deliveryway.home.fulfillment.v2:american-corner.de:${RESTAURANT_ID}:${BRANCH_ID}:guest`;
 const AUTH_FULFILLMENT_KEY =
   `deliveryway.home.fulfillment.v2:american-corner.de:${RESTAURANT_ID}:${BRANCH_ID}:customer-address-e2e`;
+const artifactDir = "/opt/artifacts/deliveryway/address-rejection-20261215";
 let productionHomeJson = "";
 const address = {
   street: "Katernberger Straße",
@@ -165,6 +166,7 @@ test.beforeEach(async ({ page, request }) => {
           }),
       },
     });
+    window.__deliveryGeocodeMode = "exact";
     window.google = {
       maps: {
         Map: class {
@@ -182,6 +184,10 @@ test.beforeEach(async ({ page, request }) => {
             _request: unknown,
             callback: (results: Array<Record<string, unknown>>, status: string) => void,
           ) {
+            if (window.__deliveryGeocodeMode === "not-found") {
+              callback([], "ZERO_RESULTS");
+              return;
+            }
             callback([
               {
                 formatted_address: "Katernberger Str. 7-9, 45327 Essen, Deutschland",
@@ -563,6 +569,54 @@ test("one real confirmation click persists the complete address and stays closed
   }
 });
 
+test("manual out-of-area address uses the approved German delivery rejection", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("region", { name: /Lieferung oder Abholung|Delivery or pickup/i }),
+  ).toBeVisible();
+  await page.waitForTimeout(500);
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("deliveryway:request-delivery"));
+  });
+  const dialog = page.getByRole("dialog").last();
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole("textbox", { name: /Adresse suchen|Search address/i })
+    .fill("51.496563, 7.0480415");
+  await dialog
+    .getByRole("button", { name: /Adresse suchen|Search address/i })
+    .click();
+  await expect(dialog.locator("input").nth(4)).toHaveValue(address.city);
+  await dialog.locator("input").nth(4).fill("Gelsenkirchen");
+  await page.evaluate(() => {
+    window.__deliveryGeocodeMode = "not-found";
+  });
+  await dialog
+    .getByRole("button", {
+      name: /Lieferadresse bestätigen|Confirm delivery address/i,
+    })
+    .click();
+
+  const rejection =
+    "Adresse außerhalb des Liefergebiets. Bitte andere Adresse wählen oder auf Abholung wechseln";
+  const rejectionToast = page.getByText(rejection);
+  await expect(rejectionToast).toBeVisible();
+  await expect(
+    page.getByText(
+      "Die eingegebene Adresse konnte nicht eindeutig gefunden werden. Bitte wählen Sie eine passende Adresse aus.",
+    ),
+  ).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await page.screenshot({
+    path: `${artifactDir}/manual-out-of-area-de-390.png`,
+  });
+  await rejectionToast.screenshot({
+    path: `${artifactDir}/manual-out-of-area-toast-de.png`,
+  });
+});
+
 test("pickup remains selected after reload", async ({ page }) => {
   await page.goto("/");
 
@@ -888,5 +942,6 @@ test("the mobile variant does not resurrect the desktop address portal", async (
 declare global {
   interface Window {
     __delayNextDeliveryLocationWrite: boolean;
+    __deliveryGeocodeMode: "exact" | "not-found";
   }
 }

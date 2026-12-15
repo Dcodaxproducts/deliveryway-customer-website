@@ -711,7 +711,7 @@ export const HeroSection = ({
         toast.error(
           resolution.status === "unavailable"
             ? t("addressCheckFailed")
-            : t("addressNotRecognized"),
+            : t("outsideDeliveryArea"),
         );
         return;
       }
