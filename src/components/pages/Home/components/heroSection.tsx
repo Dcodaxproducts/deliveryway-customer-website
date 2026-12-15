@@ -1,14 +1,7 @@
 "use client";
 
 import { ResilientImage } from "@/components/common/ResilientImage";
-import {
-  BadgePercent,
-  Clock3,
-  MapPinned,
-  ShoppingBag,
-  Store,
-  Truck,
-} from "lucide-react";
+import { BadgePercent, Clock3, MapPinned, Store } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -67,6 +60,7 @@ import {
 import { fetchAddresses } from "@/services/profile";
 import type { AuthBranch } from "@/types/auth";
 import type { BranchOrderType, NearbyBranch } from "@/types/branches";
+import { FulfillmentModeSelector } from "@/components/pages/Home/components/FulfillmentModeSelector";
 import type { GoogleAddressDetails } from "@/types/google-maps";
 import type { GoogleLatLngLiteral } from "@/types/google-maps";
 import type { HomeBranch } from "@/types/home";
@@ -830,34 +824,27 @@ export const HeroSection = ({
             </h2>
           </div>
 
-          {availableModes.length > 0 ? (
-            <div className="mb-6 grid grid-cols-2 rounded-2xl bg-[#F5F5F5] p-1">
-              {availableModes.map((nextMode) => (
-                <button
-                  key={nextMode}
-                  type="button"
-                  onClick={() => void handleModeChange(nextMode)}
-                  disabled={
-                    isCheckingDeliveryAddresses && nextMode === "delivery"
-                  }
-                  className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-70 ${
-                    mode === nextMode
-                      ? "bg-primary text-white shadow-sm"
-                      : "text-[#757575] hover:bg-white"
-                  }`}
-                >
-                  {nextMode === "delivery" ? (
-                    <Truck size={17} />
-                  ) : (
-                    <ShoppingBag size={17} />
-                  )}
-                  {nextMode === "delivery"
-                    ? t("deliveryPanelTitle")
-                    : t("pickupPanelTitle")}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <div className="mb-6">
+            <FulfillmentModeSelector
+              availableModes={availableModes}
+              selectedMode={mode}
+              label={t("fulfillmentSelectionLabel")}
+              deliveryLabel={t("deliveryPanelTitle")}
+              pickupLabel={t("pickupPanelTitle")}
+              selectedAnnouncement={
+                mode
+                  ? t("selectedFulfillment", {
+                      mode:
+                        mode === "delivery"
+                          ? t("deliveryPanelTitle")
+                          : t("pickupPanelTitle"),
+                    })
+                  : ""
+              }
+              onSelect={handleModeChange}
+              disabledMode={isCheckingDeliveryAddresses ? "delivery" : null}
+            />
+          </div>
 
           {selectedBranch ? (
             <div className="mb-4 flex flex-col gap-3 rounded-xl border border-primary/15 bg-primary/5 p-4 md:flex-row md:items-center md:justify-between">

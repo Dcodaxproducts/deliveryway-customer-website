@@ -193,6 +193,8 @@
       "offersDescription": "Nutzen Sie Filialangebote und Menüaktionen, sobald sie verfügbar sind.",
       "orderPanelEyebrow": "Bestellung starten",
       "orderPanelTitle": "Lieferung oder Abholung",
+      "fulfillmentSelectionLabel": "Lieferung oder Abholung wählen",
+      "selectedFulfillment": "{mode} ausgewählt",
       "singleBranchPanelTitle": "Bereit zum Bestellen?",
       "singleBranchSchedulePanelTitle": "Bei dieser Filiale vorbestellen",
       "deliveryPanelTitle": "Lieferung",

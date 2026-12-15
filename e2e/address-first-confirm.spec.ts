@@ -10,6 +10,8 @@ const GUEST_FULFILLMENT_KEY =
 const AUTH_FULFILLMENT_KEY =
   `deliveryway.home.fulfillment.v2:american-corner.de:${RESTAURANT_ID}:${BRANCH_ID}:customer-address-e2e`;
 const artifactDir = "/opt/artifacts/deliveryway/address-rejection-20261215";
+const fulfillmentArtifactDir =
+  "/opt/artifacts/deliveryway/customer-order-type-switcher-20261215";
 let productionHomeJson = "";
 const address = {
   street: "Katernberger Straße",
@@ -938,6 +940,52 @@ test("the mobile variant does not resurrect the desktop address portal", async (
   await page.waitForTimeout(100);
   await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
 });
+
+for (const width of [320, 375, 390, 430, 1440]) {
+  test(`fulfillment selector is prominent and stable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width < 768 ? 760 : 900 });
+    await page.goto("/");
+
+    const firstVisitChoice = page
+      .locator('[role="dialog"][data-state="open"]')
+      .filter({ hasText: /Wie möchten Sie bestellen|How would you like your order/i });
+    await expect(firstVisitChoice).toBeVisible();
+    await firstVisitChoice.getByRole("button", { name: /Abholung|Pickup/i }).click();
+    await dismissAvailabilityPopup(page);
+
+    const selector = page
+      .getByRole("group", {
+        name: /Lieferung oder Abholung wählen|Choose delivery or pickup/i,
+      })
+      .filter({ visible: true });
+    await expect(selector).toHaveCount(1);
+
+    const pickup = selector.getByRole("button", { name: /Abholung|Pickup/i });
+    const delivery = selector.getByRole("button", { name: /Lieferung|Delivery/i });
+    await expect(pickup).toHaveAttribute("aria-pressed", "true");
+    await expect(delivery).toHaveAttribute("aria-pressed", "false");
+
+    const [pickupBox, deliveryBox] = await Promise.all([
+      pickup.boundingBox(),
+      delivery.boundingBox(),
+    ]);
+    expect(pickupBox?.height ?? 0).toBeGreaterThanOrEqual(48);
+    expect(deliveryBox?.height ?? 0).toBeGreaterThanOrEqual(48);
+    expect(
+      await page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+
+    await pickup.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(pickup).toBeFocused();
+
+    await page.screenshot({
+      path: `${fulfillmentArtifactDir}/home-${width}.png`,
+      fullPage: false,
+    });
+  });
+}
 
 declare global {
   interface Window {

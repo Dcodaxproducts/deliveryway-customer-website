@@ -2,7 +2,7 @@
 
 import { ResilientImage } from "@/components/common/ResilientImage";
 import Link from "next/link";
-import { Bell, MapPin, Search, ShoppingBag, Truck } from "lucide-react";
+import { Bell, MapPin, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -17,6 +17,7 @@ import { MobileStorefrontRail } from "@/components/pages/Home/components/MobileS
 import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
 import { AddressAutocompleteInput } from "@/components/common/branch-selector/AddressAutocompleteInput";
 import { FulfillmentChoiceDialog } from "@/components/pages/Home/components/FulfillmentChoiceDialog";
+import { FulfillmentModeSelector } from "@/components/pages/Home/components/FulfillmentModeSelector";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -318,10 +319,26 @@ export function MobileHomeExperience({
         style={{ top: "var(--storefront-sticky-offset, 64px)" }}
         aria-label={heroT("orderPanelTitle")}
       >
+        <FulfillmentModeSelector
+          availableModes={availableCheckoutTypes}
+          selectedMode={selectedCheckoutType}
+          label={heroT("fulfillmentSelectionLabel")}
+          deliveryLabel={heroT("deliveryPanelTitle")}
+          pickupLabel={heroT("pickupPanelTitle")}
+          selectedAnnouncement={heroT("selectedFulfillment", {
+            mode:
+              selectedCheckoutType === "delivery"
+                ? heroT("deliveryPanelTitle")
+                : heroT("pickupPanelTitle"),
+          })}
+          onSelect={handleCheckoutTypeSelect}
+          showLabel
+        />
+
         <button
           type="button"
           onClick={() => router.push("/items")}
-          className="flex h-12 w-full items-center gap-3 rounded-2xl border border-black/[0.04] bg-white px-4 text-left text-sm font-semibold text-gray-500 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="mt-2 flex h-12 w-full items-center gap-3 rounded-2xl border border-black/[0.04] bg-white px-4 text-left text-sm font-semibold text-gray-500 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <Search
             className="h-5 w-5 shrink-0 text-primary"
@@ -329,39 +346,6 @@ export function MobileHomeExperience({
           />
           <span className="truncate">{t("searchPlaceholder")}</span>
         </button>
-
-        {availableCheckoutTypes.length > 0 ? (
-          <div
-            className="mt-2 grid gap-1 rounded-2xl bg-primary/[0.07] p-1"
-            style={{
-              gridTemplateColumns: `repeat(${availableCheckoutTypes.length}, minmax(0, 1fr))`,
-            }}
-          >
-            {availableCheckoutTypes.map((option) => {
-              const isSelected = selectedCheckoutType === option;
-              const Icon = option === "delivery" ? Truck : ShoppingBag;
-
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => handleCheckoutTypeSelect(option)}
-                  className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none ${
-                    isSelected
-                      ? "bg-white text-primary shadow-sm"
-                      : "text-gray-600 hover:bg-white/60"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  {option === "delivery"
-                    ? heroT("deliveryPanelTitle")
-                    : heroT("pickupPanelTitle")}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
       </section>
 
       <FulfillmentChoiceDialog
