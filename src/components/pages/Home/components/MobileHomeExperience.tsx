@@ -6,6 +6,7 @@ import { Bell, MapPin, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { BrandLogo } from "@/components/common/BrandLogo";
@@ -17,7 +18,6 @@ import { MobileStorefrontRail } from "@/components/pages/Home/components/MobileS
 import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
 import { AddressAutocompleteInput } from "@/components/common/branch-selector/AddressAutocompleteInput";
 import { FulfillmentChoiceDialog } from "@/components/pages/Home/components/FulfillmentChoiceDialog";
-import { MOBILE_FULFILLMENT_SELECTOR_TARGET } from "@/components/pages/Home/components/ResponsiveFulfillmentModeSelector";
 import { FulfillmentModeSelector } from "@/components/pages/Home/components/FulfillmentModeSelector";
 import { Button } from "@/components/ui/button";
 import {
@@ -71,14 +71,12 @@ type MobileHomeExperienceProps = {
   onCheckoutTypeChange?: (
     checkoutType: CheckoutTypePreference,
     deliveryLocation?: StoredDeliveryLocation,
-  ) =>
-    | boolean
-    | "external"
-    | void
-    | Promise<boolean | "external" | void>;
+  ) => boolean | "external" | void | Promise<boolean | "external" | void>;
   requiresFulfillmentChoice?: boolean;
   onDeliveryCaptureCancel?: () => void;
   renderFulfillmentSelector?: boolean;
+  fulfillmentSelector?: ReactNode;
+  desktopHeroPlacement?: boolean;
 };
 
 const getCategoryImage = (category: HomeCategory) =>
@@ -114,6 +112,8 @@ export function MobileHomeExperience({
   requiresFulfillmentChoice = false,
   onDeliveryCaptureCancel,
   renderFulfillmentSelector = true,
+  fulfillmentSelector,
+  desktopHeroPlacement = false,
 }: MobileHomeExperienceProps) {
   const router = useRouter();
   const t = useTranslations("home.mobile");
@@ -140,9 +140,7 @@ export function MobileHomeExperience({
 
     const mediaQuery = window.matchMedia("(max-width: 767px)");
     const syncChoiceVisibility = () => {
-      setFulfillmentChoiceOpen(
-        requiresFulfillmentChoice && mediaQuery.matches,
-      );
+      setFulfillmentChoiceOpen(requiresFulfillmentChoice && mediaQuery.matches);
     };
 
     syncChoiceVisibility();
@@ -181,7 +179,10 @@ export function MobileHomeExperience({
     };
     window.addEventListener("deliveryway:request-delivery", requestDelivery);
     return () =>
-      window.removeEventListener("deliveryway:request-delivery", requestDelivery);
+      window.removeEventListener(
+        "deliveryway:request-delivery",
+        requestDelivery,
+      );
   });
 
   const handleSelectDeliveryLocation = (
@@ -272,8 +273,8 @@ export function MobileHomeExperience({
     }
   };
   return (
-    <div className="min-h-screen bg-[#f7f3ef] pb-8 md:hidden">
-      <section className="relative overflow-hidden rounded-b-[34px] bg-primary px-5 pb-8 pt-5 text-white shadow-[0_18px_45px_rgba(206,24,27,0.24)]">
+    <div className="min-h-screen bg-[#f7f3ef] pb-8 md:contents">
+      <section className="relative overflow-hidden rounded-b-[34px] bg-primary px-5 pb-8 pt-5 text-white shadow-[0_18px_45px_rgba(206,24,27,0.24)] md:hidden">
         <div className="absolute -right-14 top-8 h-40 w-40 rounded-full bg-white/10" />
         <div className="absolute -left-20 bottom-0 h-44 w-44 rounded-full bg-black/10" />
 
@@ -318,11 +319,15 @@ export function MobileHomeExperience({
       </section>
 
       <section
-        className="sticky z-40 border-b border-black/5 bg-[#f7f3ef]/95 px-4 pb-3 pt-3 shadow-[0_8px_22px_rgba(31,23,18,0.08)] backdrop-blur-xl supports-[backdrop-filter]:bg-[#f7f3ef]/88"
-        style={{ top: "var(--storefront-sticky-offset, 64px)" }}
+        className={`sticky top-[var(--storefront-sticky-offset,64px)] z-40 border-b border-black/5 bg-[#f7f3ef]/95 px-4 pb-3 pt-3 shadow-[0_8px_22px_rgba(31,23,18,0.08)] backdrop-blur-xl supports-[backdrop-filter]:bg-[#f7f3ef]/88 md:z-20 md:w-full md:max-w-[480px] md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none ${
+          desktopHeroPlacement
+            ? "md:absolute md:right-6 md:top-[390px] lg:right-[max(2rem,calc((100vw-1440px)/2+2rem))] lg:top-[250px]"
+            : "md:relative md:top-auto md:mx-auto md:my-6 md:px-0"
+        }`}
         aria-label={heroT("orderPanelTitle")}
       >
-        {renderFulfillmentSelector ? (
+        {fulfillmentSelector ??
+          (renderFulfillmentSelector ? (
           <FulfillmentModeSelector
             availableModes={availableCheckoutTypes}
             selectedMode={selectedCheckoutType}
@@ -338,14 +343,12 @@ export function MobileHomeExperience({
             onSelect={handleCheckoutTypeSelect}
             showLabel
           />
-        ) : (
-          <div id={MOBILE_FULFILLMENT_SELECTOR_TARGET} className="min-w-0" />
-        )}
+          ) : null)}
 
         <button
           type="button"
           onClick={() => router.push("/items")}
-          className="mt-2 flex h-12 w-full items-center gap-3 rounded-2xl border border-black/[0.04] bg-white px-4 text-left text-sm font-semibold text-gray-500 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="mt-2 flex h-12 w-full items-center gap-3 rounded-2xl border border-black/[0.04] bg-white px-4 text-left text-sm font-semibold text-gray-500 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:hidden"
         >
           <Search
             className="h-5 w-5 shrink-0 text-primary"
@@ -355,6 +358,7 @@ export function MobileHomeExperience({
         </button>
       </section>
 
+      <div className="md:hidden">
       <FulfillmentChoiceDialog
         open={fulfillmentChoiceOpen}
         availableModes={availableCheckoutTypes}
@@ -446,7 +450,10 @@ export function MobileHomeExperience({
         <section className="px-4 pt-4" aria-hidden="true">
           <MobileStorefrontRail variant="categories">
             {[1, 2, 3, 4].map((item) => (
-              <span key={item} className="flex w-20 flex-col items-center gap-2">
+                <span
+                  key={item}
+                  className="flex w-20 flex-col items-center gap-2"
+                >
                 <LoadingSkeleton className="h-16 w-16 rounded-full bg-white" />
                 <LoadingSkeleton className="h-3 w-14 rounded bg-white" />
               </span>
@@ -482,7 +489,9 @@ export function MobileHomeExperience({
               <button
                 key={category.id}
                 type="button"
-                onClick={() => router.push(`/items?categoryId=${category.id}`)}
+                  onClick={() =>
+                    router.push(`/items?categoryId=${category.id}`)
+                  }
                 className="storefront-category-tile"
               >
                 <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full bg-primary/10">
@@ -495,7 +504,9 @@ export function MobileHomeExperience({
                     fallback="brand"
                   />
                 </span>
-                <span className="line-clamp-2 text-center">{category.name}</span>
+                  <span className="line-clamp-2 text-center">
+                    {category.name}
+                  </span>
               </button>
             ))}
           </MobileStorefrontRail>
@@ -508,7 +519,7 @@ export function MobileHomeExperience({
         </section>
       )}
 
-      <main className="pt-4">
+        <div className="pt-4">
         <section className="relative z-10 mx-4 overflow-hidden rounded-[28px] bg-[#2b1714] p-5 text-white shadow-[0_18px_45px_rgba(31,23,18,0.18)]">
           <div className="relative z-10 max-w-[60%]">
             <span className="inline-flex rounded-full bg-white/12 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white/80">
@@ -585,7 +596,8 @@ export function MobileHomeExperience({
             </div>
           </section>
         ) : null}
-      </main>
+        </div>
+      </div>
     </div>
   );
 }

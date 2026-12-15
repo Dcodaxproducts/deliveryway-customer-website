@@ -37,12 +37,12 @@ const cssSource = readFileSync(
 describe("mobile storefront layout contract", () => {
   it("keeps only search and order controls sticky below the measured navbar", () => {
     expect(homeSource).toContain(
-      'top: "var(--storefront-sticky-offset, 64px)"',
+      "sticky top-[var(--storefront-sticky-offset,64px)]",
     );
 
     const stickySectionEnd = homeSource.indexOf(
       "</section>",
-      homeSource.indexOf("sticky z-40"),
+      homeSource.indexOf("sticky top-[var(--storefront-sticky-offset,64px)]"),
     );
     const categoriesRail = homeSource.indexOf('variant="categories"');
 

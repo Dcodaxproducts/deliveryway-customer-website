@@ -1025,6 +1025,106 @@ test("the mobile variant does not resurrect the desktop address portal", async (
   await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
 });
 
+for (const scenario of [
+  {
+    mode: "delivery" as const,
+    buttonName: /Lieferung|Delivery/i,
+    initialViewport: { width: 390, height: 844 },
+    resizedViewports: [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ],
+  },
+  {
+    mode: "pickup" as const,
+    buttonName: /Abholung|Pickup/i,
+    initialViewport: { width: 1440, height: 900 },
+    resizedViewports: [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ],
+  },
+]) {
+  test(`fulfillment selector keeps DOM identity and ${scenario.mode} focus across breakpoint resizes`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(scenario.initialViewport);
+    await page.addInitScript(
+      ({ fulfillmentKey, locationKey, location, mode }) => {
+        localStorage.setItem(
+          fulfillmentKey,
+          JSON.stringify({
+            mode,
+            deliveryLocation: mode === "delivery" ? location : undefined,
+          }),
+        );
+        localStorage.setItem(locationKey, JSON.stringify(location));
+      },
+      {
+        fulfillmentKey: GUEST_FULFILLMENT_KEY,
+        locationKey: DELIVERY_LOCATION_KEY,
+        location: storedAddress,
+        mode: scenario.mode,
+      },
+    );
+
+    await page.goto("/");
+    await dismissAvailabilityPopup(page);
+
+    const selector = page.getByTestId("fulfillment-mode-selector");
+    const focusedMode = selector.getByRole("button", {
+      name: scenario.buttonName,
+    });
+    await expect(selector).toHaveCount(1);
+    await expect(focusedMode).toHaveAttribute("aria-pressed", "true");
+    await focusedMode.focus();
+    await expect(focusedMode).toBeFocused();
+    const selectorHandle = await selector.elementHandle();
+    const focusedModeHandle = await focusedMode.elementHandle();
+    expect(selectorHandle).not.toBeNull();
+    expect(focusedModeHandle).not.toBeNull();
+    await selectorHandle?.evaluate((element) => {
+      element.dataset.resizeIdentity = "issue-17-stable-selector";
+    });
+    await focusedModeHandle?.evaluate((element) => {
+      element.dataset.resizeIdentity = "issue-17-stable-mode";
+    });
+
+    for (const viewport of scenario.resizedViewports) {
+      await page.setViewportSize(viewport);
+      await expect(selector).toHaveCount(1);
+      await expect(selector).toHaveAttribute(
+        "data-resize-identity",
+        "issue-17-stable-selector",
+      );
+      await expect(focusedMode).toHaveAttribute(
+        "data-resize-identity",
+        "issue-17-stable-mode",
+      );
+      await expect(focusedMode).toHaveAttribute("aria-pressed", "true");
+      await expect(focusedMode).toBeFocused();
+      expect(
+        await page.evaluate(
+          ({ selectorElement, focusedModeElement }) =>
+            document.querySelector(
+              '[data-testid="fulfillment-mode-selector"]',
+            ) === selectorElement &&
+            document.activeElement === focusedModeElement,
+          {
+            selectorElement: selectorHandle,
+            focusedModeElement: focusedModeHandle,
+          },
+        ),
+      ).toBe(true);
+      expect(
+        await page
+          .locator("body")
+          .evaluate((body) => body.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+    }
+  });
+}
+
 for (const width of [320, 375, 390, 430, 1440]) {
   test(`fulfillment selector is prominent and stable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width < 768 ? 760 : 900 });

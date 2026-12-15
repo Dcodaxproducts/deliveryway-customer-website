@@ -122,17 +122,19 @@ export function ItemsGridSkeleton({
         <div
           key={index}
           data-testid="item-card-skeleton"
-          className="overflow-hidden rounded-[20px] border border-black/5 bg-white shadow-[-12px_0_32px_0_rgba(26,28,28,0.06)]"
+          className="min-h-[132px] rounded-xl border border-gray-100 bg-white p-3 shadow-[0_6px_18px_rgba(15,23,42,0.055)]"
         >
-          <LoadingSkeleton className="h-[210px] w-full" />
-          <div className="space-y-3 p-4">
-            <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 justify-between gap-3 md:gap-4">
+            <div className="order-2 min-w-0 flex-1 space-y-2 md:order-1">
+              <div className="flex items-start justify-between gap-2">
               <LoadingSkeleton className="h-5 w-3/5 rounded-md" />
-              <LoadingSkeleton className="h-5 w-16 rounded-md" />
+                <LoadingSkeleton className="h-7 w-7 rounded-full" />
             </div>
             <LoadingSkeleton className="h-4 w-full rounded-md" />
             <LoadingSkeleton className="h-4 w-4/5 rounded-md" />
-            <LoadingSkeleton className="h-11 w-full rounded-full" />
+              <LoadingSkeleton className="h-4 w-20 rounded-md" />
+            </div>
+            <LoadingSkeleton className="order-1 h-[104px] w-[104px] shrink-0 rounded-lg md:order-2" />
           </div>
         </div>
       ))}
@@ -216,7 +218,9 @@ export function ItemsListing({
   const requestContextRef = useRef(requestContextKey);
 
   useEffect(() => {
-    requestControllersRef.current.forEach(({ controller }) => controller.abort());
+    requestControllersRef.current.forEach(({ controller }) =>
+      controller.abort(),
+    );
     requestControllersRef.current.clear();
     requestContextRef.current = requestContextKey;
     inFlightRequestsRef.current.clear();
@@ -224,7 +228,9 @@ export function ItemsListing({
     setCategoryItemsMap({});
 
     return () => {
-      requestControllersRef.current.forEach(({ controller }) => controller.abort());
+      requestControllersRef.current.forEach(({ controller }) =>
+        controller.abort(),
+      );
       requestControllersRef.current.clear();
     };
   }, [requestContextKey]);
@@ -301,10 +307,7 @@ export function ItemsListing({
         signal: controller.signal,
       });
 
-      if (
-        !pageResult ||
-        isFailedPublicItemsResponse(pageResult.response)
-      ) {
+      if (!pageResult || isFailedPublicItemsResponse(pageResult.response)) {
         throw new Error("Public menu items request failed");
       }
 
@@ -424,7 +427,9 @@ export function ItemsListing({
       if (request.page === 1 && request.categoryId !== activeCategoryId) {
         request.controller.abort();
         requestControllersRef.current.delete(requestKey);
-        if (inFlightRequestsRef.current.get(requestKey) === request.controller) {
+        if (
+          inFlightRequestsRef.current.get(requestKey) === request.controller
+        ) {
           inFlightRequestsRef.current.delete(requestKey);
         }
       }
@@ -470,10 +475,7 @@ export function ItemsListing({
     if (viewMode !== "onePage") return;
     if (!restaurantId || !sections.length) return;
 
-    const categoryIdsToLoad = getCategoryLoadOrder(
-      sections,
-      scrollTarget?.id,
-    );
+    const categoryIdsToLoad = getCategoryLoadOrder(sections, scrollTarget?.id);
     const requestedTargetId = categoryIdsToLoad[0];
     let cancelled = false;
 
@@ -486,7 +488,9 @@ export function ItemsListing({
         if (request.page === 1 && request.categoryId !== requestedTargetId) {
           request.controller.abort();
           requestControllersRef.current.delete(requestKey);
-          if (inFlightRequestsRef.current.get(requestKey) === request.controller) {
+          if (
+            inFlightRequestsRef.current.get(requestKey) === request.controller
+          ) {
             inFlightRequestsRef.current.delete(requestKey);
           }
         }
@@ -591,7 +595,8 @@ export function ItemsListing({
 
   useEffect(() => {
     if (contentSource !== "category" || viewMode !== "onePage") return;
-    if (!restaurantId || !sections.length || supportsIntersectionObserver) return;
+    if (!restaurantId || !sections.length || supportsIntersectionObserver)
+      return;
 
     let frameId: number | null = null;
 
@@ -607,7 +612,9 @@ export function ItemsListing({
           if (state?.loadedOnce || state?.loading) return false;
 
           const rect = sectionRefs.current[id]?.getBoundingClientRect();
-          return Boolean(rect && rect.top <= viewportHeight + 400 && rect.bottom >= -400);
+          return Boolean(
+            rect && rect.top <= viewportHeight + 400 && rect.bottom >= -400,
+          );
         });
 
       if (nextCategoryId) {

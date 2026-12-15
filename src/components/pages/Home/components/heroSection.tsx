@@ -54,13 +54,10 @@ import {
   type SelectedDeliveryAddressScope,
 } from "@/lib/delivery-location";
 import { resolveExactDeliveryAddress } from "@/lib/delivery-address-confirmation";
-import {
-  resolveHttpsImageUrl,
-} from "@/lib/image-fallback";
+import { resolveHttpsImageUrl } from "@/lib/image-fallback";
 import { fetchAddresses } from "@/services/profile";
 import type { AuthBranch } from "@/types/auth";
 import type { BranchOrderType, NearbyBranch } from "@/types/branches";
-import { DESKTOP_FULFILLMENT_SELECTOR_TARGET } from "@/components/pages/Home/components/ResponsiveFulfillmentModeSelector";
 import { FulfillmentModeSelector } from "@/components/pages/Home/components/FulfillmentModeSelector";
 import type { GoogleAddressDetails } from "@/types/google-maps";
 import type { GoogleLatLngLiteral } from "@/types/google-maps";
@@ -157,7 +154,8 @@ export const HeroSection = ({
     () => normalizeBranch(branch ?? user?.branch),
     [branch, user?.branch],
   );
-  const fulfillmentPreferenceRestaurantId = String(
+  const fulfillmentPreferenceRestaurantId =
+    String(
     restaurantId ??
       selectedBranch?.restaurantId ??
       user?.restaurantId ??
@@ -166,8 +164,7 @@ export const HeroSection = ({
   ).trim() || null;
   const selectedAddressScope = useMemo<SelectedDeliveryAddressScope>(
     () => ({
-      hostname:
-        typeof window === "undefined" ? null : window.location.hostname,
+      hostname: typeof window === "undefined" ? null : window.location.hostname,
       restaurantId: fulfillmentPreferenceRestaurantId,
       branchId: selectedBranch?.id ?? null,
     }),
@@ -299,7 +296,10 @@ export const HeroSection = ({
   const applyModeChange = useCallback(
     (
       nextMode: BranchSearchMode,
-      confirmation?: { addressId?: string; deliveryLocation?: ReturnType<typeof getStoredDeliveryLocation> },
+      confirmation?: {
+        addressId?: string;
+        deliveryLocation?: ReturnType<typeof getStoredDeliveryLocation>;
+      },
     ) => {
       setMode(nextMode);
       setStoredCheckoutTypePreference(nextMode);
@@ -316,7 +316,10 @@ export const HeroSection = ({
                 ? { deliveryLocation: confirmation.deliveryLocation }
                 : {}),
             };
-      setStoredHomeFulfillmentPreference(preference, fulfillmentPreferenceScope);
+      setStoredHomeFulfillmentPreference(
+        preference,
+        fulfillmentPreferenceScope,
+      );
       clearLegacyHomeCheckoutTypePreference({
         restaurantId: fulfillmentPreferenceRestaurantId,
       });
@@ -411,7 +414,7 @@ export const HeroSection = ({
     if (!hasAddressBookSession) {
       const deliveryLocation =
         scopedPreference?.mode === "delivery"
-          ? scopedPreference.deliveryLocation ?? storedDeliveryLocation
+          ? (scopedPreference.deliveryLocation ?? storedDeliveryLocation)
           : storedDeliveryLocation;
       if (
         deliveryLocation &&
@@ -559,7 +562,10 @@ export const HeroSection = ({
     };
     window.addEventListener("deliveryway:request-delivery", requestDelivery);
     return () =>
-      window.removeEventListener("deliveryway:request-delivery", requestDelivery);
+      window.removeEventListener(
+        "deliveryway:request-delivery",
+        requestDelivery,
+      );
   });
 
   const handleFindNearbyBranches = () => {
@@ -718,7 +724,9 @@ export const HeroSection = ({
         label: resolution.label,
         address: resolution.address,
       };
-      if (!isConfirmedGuestDeliveryLocation(confirmedLocation, selectedBranch)) {
+      if (
+        !isConfirmedGuestDeliveryLocation(confirmedLocation, selectedBranch)
+      ) {
         toast.error(t("outsideDeliveryArea"));
         return;
       }
@@ -756,7 +764,7 @@ export const HeroSection = ({
   };
 
   return (
-    <main className="relative flex min-h-[620px] w-full items-center overflow-hidden pb-10 pt-7 md:pb-14 md:pt-9 lg:min-h-[660px]">
+    <div className="relative flex min-h-[620px] w-full items-center overflow-hidden pb-10 pt-7 md:pb-14 md:pt-9 lg:min-h-[660px]">
       <div className="absolute inset-0 z-0">
         <ResilientImage
           src={resolvedHeroImage}
@@ -849,7 +857,7 @@ export const HeroSection = ({
                 disabledMode={isCheckingDeliveryAddresses ? "delivery" : null}
               />
             ) : (
-              <div id={DESKTOP_FULFILLMENT_SELECTOR_TARGET} />
+              <div className="h-[60px]" aria-hidden="true" />
             )}
           </div>
 
@@ -1089,6 +1097,6 @@ export const HeroSection = ({
           ) : null}
         </div>
       </div>
-    </main>
+    </div>
   );
 };

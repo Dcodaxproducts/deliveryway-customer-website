@@ -35,9 +35,7 @@ export const getProgressiveCategoryLoadCandidates = ({
   return visibleCategoryIds.filter(Boolean).slice(0, 1);
 };
 
-export const resolveCategoryNavigation = (
-  categoryId?: string | null,
-) => ({
+export const resolveCategoryNavigation = (categoryId?: string | null) => ({
   activeCategoryId: String(categoryId || ""),
   viewMode: "onePage" as const,
 });
@@ -51,9 +49,7 @@ export const getCategoryIdsThroughTarget = (
     .filter(Boolean);
   const targetIndex = categoryIds.indexOf(String(targetId));
 
-  return targetIndex >= 0
-    ? categoryIds.slice(0, targetIndex + 1)
-    : categoryIds;
+  return targetIndex >= 0 ? categoryIds.slice(0, targetIndex + 1) : categoryIds;
 };
 
 export const getCategoryLoadOrder = (
@@ -63,9 +59,7 @@ export const getCategoryLoadOrder = (
   const categoryIds = sections
     .map((section) => String(section.id || ""))
     .filter(Boolean);
-  const targetIndex = targetId
-    ? categoryIds.indexOf(String(targetId))
-    : -1;
+  const targetIndex = targetId ? categoryIds.indexOf(String(targetId)) : -1;
 
   if (!categoryIds.length) return [];
 
@@ -104,5 +98,34 @@ export const isProgrammaticCategoryTargetReached = ({
   atBottom: boolean;
   scrollMarginTop?: number;
   tolerance?: number;
-}) =>
-  atBottom || Math.abs(targetTop - scrollMarginTop) <= tolerance;
+}) => atBottom || Math.abs(targetTop - scrollMarginTop) <= tolerance;
+
+export const getHorizontalTabScrollLeft = ({
+  containerLeft,
+  containerRight,
+  tabLeft,
+  tabRight,
+  scrollLeft,
+  inset = 16,
+}: {
+  containerLeft: number;
+  containerRight: number;
+  tabLeft: number;
+  tabRight: number;
+  scrollLeft: number;
+  inset?: number;
+}) => {
+  const safeInset = Math.max(0, inset);
+  const visibleLeft = containerLeft + safeInset;
+  const visibleRight = containerRight - safeInset;
+
+  if (tabLeft < visibleLeft) {
+    return Math.max(0, scrollLeft + tabLeft - visibleLeft);
+  }
+
+  if (tabRight > visibleRight) {
+    return Math.max(0, scrollLeft + tabRight - visibleRight);
+  }
+
+  return null;
+};

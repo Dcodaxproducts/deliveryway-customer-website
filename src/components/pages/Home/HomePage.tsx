@@ -15,10 +15,7 @@ import { CustomerDealsSection } from "@/components/pages/Home/components/Custome
 import { GiftCardsSection } from "@/components/pages/Home/components/GiftCardsSection";
 import { MobileHomeExperience } from "@/components/pages/Home/components/MobileHomeExperience";
 import { FulfillmentChoiceDialog } from "@/components/pages/Home/components/FulfillmentChoiceDialog";
-import {
-  DESKTOP_FULFILLMENT_SELECTOR_TARGET,
-  ResponsiveFulfillmentModeSelector,
-} from "@/components/pages/Home/components/ResponsiveFulfillmentModeSelector";
+import { ResponsiveFulfillmentModeSelector } from "@/components/pages/Home/components/ResponsiveFulfillmentModeSelector";
 import { PromotionalItemsSection } from "@/components/pages/Home/components/PromotionalItemsSection";
 import { LoyaltyProgramSection } from "@/components/pages/Home/components/LoyaltyProgramSection";
 import { CuisineSection } from "@/components/pages/Cuisines/CuisineSection";
@@ -272,10 +269,10 @@ const HomePage = () => {
     }),
     [branchId, normalizedBranch?.id, restaurantId, user],
   );
-  const storedFulfillmentPreference =
-    getStoredHomeFulfillmentPreference(fulfillmentPreferenceScope);
-  const availableCheckoutTypes = useMemo(
-    () => {
+  const storedFulfillmentPreference = getStoredHomeFulfillmentPreference(
+    fulfillmentPreferenceScope,
+  );
+  const availableCheckoutTypes = useMemo(() => {
       const hasOrderTypeRules = Boolean(
         normalizedBranch?.settings?.allowedOrderTypes?.length,
       );
@@ -287,14 +284,10 @@ const HomePage = () => {
         Boolean(normalizedBranch && branchSupportsPickup(normalizedBranch));
 
       return [
-        ...(normalizedBranch && supportsDelivery
-          ? (["delivery"] as const)
-          : []),
+      ...(normalizedBranch && supportsDelivery ? (["delivery"] as const) : []),
         ...(normalizedBranch && supportsPickup ? (["pickup"] as const) : []),
       ];
-    },
-    [normalizedBranch],
-  );
+  }, [normalizedBranch]);
   const fulfillmentGateState = resolveHomeFulfillmentGateState({
     storedMode: storedFulfillmentPreference?.mode ?? null,
     availableModes: availableCheckoutTypes,
@@ -430,13 +423,8 @@ const HomePage = () => {
   useEffect(() => {
     if (!fulfillmentGateState.autoResolveMode) return;
 
-    void handleMobileCheckoutTypeChange(
-      fulfillmentGateState.autoResolveMode,
-    );
-  }, [
-    fulfillmentGateState.autoResolveMode,
-    handleMobileCheckoutTypeChange,
-  ]);
+    void handleMobileCheckoutTypeChange(fulfillmentGateState.autoResolveMode);
+  }, [fulfillmentGateState.autoResolveMode, handleMobileCheckoutTypeChange]);
 
   const landingPopup = homeData?.landingPopup ?? null;
   const heroTitle =
@@ -567,13 +555,16 @@ const HomePage = () => {
   }
 
   return (
-    <div>
+    <main className="relative">
       <FulfillmentChoiceDialog
         open={activeHomeDialog === "fulfillment-choice"}
         availableModes={availableCheckoutTypes}
         onSelect={async (mode) => {
           const result = await handleMobileCheckoutTypeChange(mode);
-          if (mode === "delivery" && (result === false || result === "external")) {
+          if (
+            mode === "delivery" &&
+            (result === false || result === "external")
+          ) {
             setDeliveryCapturePending(true);
             if (result === false) {
               window.setTimeout(() => {
@@ -611,25 +602,6 @@ const HomePage = () => {
         }}
       />
 
-      <ResponsiveFulfillmentModeSelector
-        availableModes={availableCheckoutTypes}
-        selectedMode={checkoutType}
-        label={t("fulfillmentSelectionLabel")}
-        deliveryLabel={t("deliveryPanelTitle")}
-        pickupLabel={t("pickupPanelTitle")}
-        selectedAnnouncement={
-          checkoutType
-            ? t("selectedFulfillment", {
-                mode:
-                  checkoutType === "delivery"
-                    ? t("deliveryPanelTitle")
-                    : t("pickupPanelTitle"),
-              })
-            : ""
-        }
-        onSelect={handleFulfillmentSelectorChange}
-      />
-
       <MobileHomeExperience
         restaurantName={heroTitle}
         tagline={heroTagline}
@@ -659,6 +631,27 @@ const HomePage = () => {
         requiresFulfillmentChoice={false}
         onDeliveryCaptureCancel={finishDeliveryCapture}
         renderFulfillmentSelector={false}
+        desktopHeroPlacement={branding.showHeroBanner}
+        fulfillmentSelector={
+          <ResponsiveFulfillmentModeSelector
+            availableModes={availableCheckoutTypes}
+            selectedMode={checkoutType}
+            label={t("fulfillmentSelectionLabel")}
+            deliveryLabel={t("deliveryPanelTitle")}
+            pickupLabel={t("pickupPanelTitle")}
+            selectedAnnouncement={
+              checkoutType
+                ? t("selectedFulfillment", {
+                    mode:
+                      checkoutType === "delivery"
+                        ? t("deliveryPanelTitle")
+                        : t("pickupPanelTitle"),
+                  })
+                : ""
+            }
+            onSelect={handleFulfillmentSelectorChange}
+          />
+        }
       />
 
       <div className="md:hidden">
@@ -677,14 +670,6 @@ const HomePage = () => {
       </div>
 
       <div className="hidden md:block">
-        {!branding.showHeroBanner ? (
-          <div className="mx-auto w-full max-w-[1440px] px-6 pt-6 lg:px-8">
-            <div
-              id={DESKTOP_FULFILLMENT_SELECTOR_TARGET}
-              className="mx-auto min-w-0 max-w-[480px] rounded-[26px] bg-white p-5 shadow-lg ring-1 ring-black/5"
-            />
-          </div>
-        ) : null}
         {branding.showHeroBanner ? (
           <HeroSection
             key={`hero-${checkoutType ?? "unselected"}`}
@@ -751,7 +736,7 @@ const HomePage = () => {
       {shouldRequireBranchSelection(restaurantId, branchId) ? (
         <RequiredBranchSelectionModal restaurantId={restaurantId} />
       ) : null}
-    </div>
+    </main>
   );
 };
 

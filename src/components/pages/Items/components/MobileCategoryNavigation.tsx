@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 import type { ItemsCategory } from "@/components/pages/Items/types";
 import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
 import { getImageUrl } from "@/components/pages/Items/utils/restaurant-card-utils";
+import { getHorizontalTabScrollLeft } from "@/components/pages/Items/utils/category-scroll";
 
 type MobileCategoryBrowserProps = {
   categories: ItemsCategory[];
@@ -107,9 +108,7 @@ export function MobileCategoryBrowser({
           disabled={loadingMore}
           className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-white text-sm font-semibold text-primary transition hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loadingMore ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : null}
+          {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {loadingMore ? t("loadingMore") : tSidebar("loadMoreCategories")}
         </button>
       ) : null}
@@ -171,18 +170,57 @@ export function MobileCategoryTabs({
   loading = false,
 }: MobileCategoryTabsProps) {
   const t = useTranslations("items.common");
+  const navRef = useRef<HTMLElement | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useEffect(() => {
-    tabRefs.current[activeCategoryId]?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-      inline: "center",
+    let frameId = 0;
+
+    const revealActiveTab = () => {
+      const nav = navRef.current;
+      const tab = tabRefs.current[activeCategoryId];
+
+      if (!nav || !tab) return;
+
+      const navRect = nav.getBoundingClientRect();
+      const tabRect = tab.getBoundingClientRect();
+      const left = getHorizontalTabScrollLeft({
+        containerLeft: navRect.left,
+        containerRight: navRect.right,
+        tabLeft: tabRect.left,
+        tabRight: tabRect.right,
+        scrollLeft: nav.scrollLeft,
+      });
+
+      if (left === null) return;
+
+      nav.scrollTo({
+        left,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
     });
+    };
+
+    const scheduleReveal = () => {
+      window.cancelAnimationFrame(frameId);
+      frameId = window.requestAnimationFrame(revealActiveTab);
+    };
+
+    scheduleReveal();
+    window.addEventListener("resize", scheduleReveal);
+    window.addEventListener("orientationchange", scheduleReveal);
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.removeEventListener("resize", scheduleReveal);
+      window.removeEventListener("orientationchange", scheduleReveal);
+    };
   }, [activeCategoryId]);
 
   return (
     <nav
+      ref={navRef}
       aria-label={t("browseCategories")}
       className="sticky top-[var(--storefront-sticky-offset)] z-30 overflow-x-auto border-b border-gray-100 bg-white/95 px-4 py-3 shadow-sm backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >

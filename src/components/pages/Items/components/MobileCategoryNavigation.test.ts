@@ -15,4 +15,10 @@ describe("MobileCategoryNavigation sticky positioning", () => {
     );
     expect(source).not.toContain('className="sticky top-0 z-30');
   });
+
+  it("never asks the browser to scroll the page when the active tab changes", () => {
+    expect(source).not.toContain("scrollIntoView");
+    expect(source).toContain("nav.scrollTo");
+    expect(source).toContain("getHorizontalTabScrollLeft");
+  });
 });

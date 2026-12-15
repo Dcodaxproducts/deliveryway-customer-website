@@ -14,6 +14,7 @@ type FulfillmentModeSelectorProps = {
   onSelect: (mode: CheckoutTypePreference) => unknown | Promise<unknown>;
   disabledMode?: CheckoutTypePreference | null;
   showLabel?: boolean;
+  responsiveLabel?: boolean;
 };
 
 export function FulfillmentModeSelector({
@@ -26,6 +27,7 @@ export function FulfillmentModeSelector({
   onSelect,
   disabledMode = null,
   showLabel = false,
+  responsiveLabel = false,
 }: FulfillmentModeSelectorProps) {
   if (availableModes.length === 0) return null;
 
@@ -33,8 +35,10 @@ export function FulfillmentModeSelector({
     <fieldset className="min-w-0" data-testid="fulfillment-mode-selector">
       <legend
         className={
-          showLabel
-            ? "mb-2 block text-xs font-extrabold uppercase tracking-[0.12em] text-gray-700"
+          showLabel || responsiveLabel
+            ? `mb-2 block text-xs font-extrabold uppercase tracking-[0.12em] text-gray-700 ${
+                responsiveLabel ? "md:sr-only" : ""
+              }`
             : "sr-only"
         }
       >
@@ -68,7 +72,9 @@ export function FulfillmentModeSelector({
               }`}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-              <span className="min-w-0 break-words text-center">{modeLabel}</span>
+              <span className="min-w-0 break-words text-center">
+                {modeLabel}
+              </span>
               {isSelected ? (
                 <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
               ) : null}
