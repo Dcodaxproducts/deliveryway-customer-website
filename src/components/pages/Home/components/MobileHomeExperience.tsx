@@ -17,6 +17,7 @@ import { MobileStorefrontRail } from "@/components/pages/Home/components/MobileS
 import { AddressLocationPicker } from "@/components/common/branch-selector/AddressLocationPicker";
 import { AddressAutocompleteInput } from "@/components/common/branch-selector/AddressAutocompleteInput";
 import { FulfillmentChoiceDialog } from "@/components/pages/Home/components/FulfillmentChoiceDialog";
+import { MOBILE_FULFILLMENT_SELECTOR_TARGET } from "@/components/pages/Home/components/ResponsiveFulfillmentModeSelector";
 import { FulfillmentModeSelector } from "@/components/pages/Home/components/FulfillmentModeSelector";
 import { Button } from "@/components/ui/button";
 import {
@@ -77,6 +78,7 @@ type MobileHomeExperienceProps = {
     | Promise<boolean | "external" | void>;
   requiresFulfillmentChoice?: boolean;
   onDeliveryCaptureCancel?: () => void;
+  renderFulfillmentSelector?: boolean;
 };
 
 const getCategoryImage = (category: HomeCategory) =>
@@ -111,6 +113,7 @@ export function MobileHomeExperience({
   onCheckoutTypeChange,
   requiresFulfillmentChoice = false,
   onDeliveryCaptureCancel,
+  renderFulfillmentSelector = true,
 }: MobileHomeExperienceProps) {
   const router = useRouter();
   const t = useTranslations("home.mobile");
@@ -319,21 +322,25 @@ export function MobileHomeExperience({
         style={{ top: "var(--storefront-sticky-offset, 64px)" }}
         aria-label={heroT("orderPanelTitle")}
       >
-        <FulfillmentModeSelector
-          availableModes={availableCheckoutTypes}
-          selectedMode={selectedCheckoutType}
-          label={heroT("fulfillmentSelectionLabel")}
-          deliveryLabel={heroT("deliveryPanelTitle")}
-          pickupLabel={heroT("pickupPanelTitle")}
-          selectedAnnouncement={heroT("selectedFulfillment", {
-            mode:
-              selectedCheckoutType === "delivery"
-                ? heroT("deliveryPanelTitle")
-                : heroT("pickupPanelTitle"),
-          })}
-          onSelect={handleCheckoutTypeSelect}
-          showLabel
-        />
+        {renderFulfillmentSelector ? (
+          <FulfillmentModeSelector
+            availableModes={availableCheckoutTypes}
+            selectedMode={selectedCheckoutType}
+            label={heroT("fulfillmentSelectionLabel")}
+            deliveryLabel={heroT("deliveryPanelTitle")}
+            pickupLabel={heroT("pickupPanelTitle")}
+            selectedAnnouncement={heroT("selectedFulfillment", {
+              mode:
+                selectedCheckoutType === "delivery"
+                  ? heroT("deliveryPanelTitle")
+                  : heroT("pickupPanelTitle"),
+            })}
+            onSelect={handleCheckoutTypeSelect}
+            showLabel
+          />
+        ) : (
+          <div id={MOBILE_FULFILLMENT_SELECTOR_TARGET} className="min-w-0" />
+        )}
 
         <button
           type="button"

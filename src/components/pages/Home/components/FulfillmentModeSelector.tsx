@@ -30,7 +30,7 @@ export function FulfillmentModeSelector({
   if (availableModes.length === 0) return null;
 
   return (
-    <fieldset className="min-w-0">
+    <fieldset className="min-w-0" data-testid="fulfillment-mode-selector">
       <legend
         className={
           showLabel

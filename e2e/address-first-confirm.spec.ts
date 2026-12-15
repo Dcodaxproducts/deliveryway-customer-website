@@ -324,6 +324,23 @@ const disableDelivery = (value: unknown): unknown => {
   );
 };
 
+const useClosedBranchFixture = async (page: Page) => {
+  const payload = JSON.parse(productionHomeJson) as {
+    data?: { branch?: { isOpen?: boolean } };
+  };
+  if (!payload.data?.branch) {
+    throw new Error("The home fixture must include a branch");
+  }
+  payload.data.branch.isOpen = false;
+  await page.route("**/customer-app/home**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(payload),
+    });
+  });
+};
+
 test("authenticated selected saved address stays confirmed across two reloads", async ({ page }) => {
   await mockAuthenticatedAddressBook(page, [savedAddress]);
   await page.addInitScript(
@@ -433,17 +450,7 @@ test("clean first visit requires a choice and never reopens after pickup", async
 });
 
 test("closed branch queues availability behind fulfillment with one active dialog", async ({ page }) => {
-  const payload = JSON.parse(productionHomeJson) as {
-    data?: { branch?: { isOpen?: boolean } };
-  };
-  if (payload.data?.branch) payload.data.branch.isOpen = false;
-  await page.route("**/customer-app/home**", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(payload),
-    });
-  });
+  await useClosedBranchFixture(page);
 
   await page.goto("/");
   const openDialogs = page.locator('[role="dialog"][data-state="open"]');
@@ -519,6 +526,7 @@ test("stale Delivery reload downgrades silently and prompts only after explicit 
 });
 
 test("one real confirmation click persists the complete address and stays closed", async ({ page }) => {
+  await useClosedBranchFixture(page);
   await page.goto("/");
 
   await page.getByRole("button", { name: /Lieferung|Delivery/i }).click();
@@ -571,12 +579,88 @@ test("one real confirmation click persists the complete address and stays closed
   }
 });
 
+test("one canonical selector stays stable with production EN and DE labels", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate((fulfillmentKey) => {
+    localStorage.setItem(fulfillmentKey, JSON.stringify({ mode: "pickup" }));
+    localStorage.setItem("deliveryway-customer-locale", "en");
+  }, GUEST_FULFILLMENT_KEY);
+
+  for (const viewport of [
+    { width: 390, height: 844, name: "mobile" },
+    { width: 1440, height: 1000, name: "desktop" },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const locale of ["en", "de"] as const) {
+      await page.goto("/");
+      await page.evaluate((nextLocale) => {
+        localStorage.setItem("deliveryway-customer-locale", nextLocale);
+      }, locale);
+      await page.reload();
+      await dismissAvailabilityPopup(page);
+
+      const selector = page.getByTestId("fulfillment-mode-selector");
+      await expect(selector).toHaveCount(1);
+      await expect(selector).toBeVisible();
+      await expect(
+        selector.getByRole("button", {
+          name: locale === "de" ? "Lieferung" : "Delivery",
+        }),
+      ).toBeVisible();
+      await expect(
+        selector.getByRole("button", {
+          name: locale === "de" ? "Abholung" : "Pickup",
+        }),
+      ).toBeVisible();
+
+      const layout = await selector.evaluate(async (element) => {
+        await document.fonts.ready;
+        const before = element.getBoundingClientRect();
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+        const after = element.getBoundingClientRect();
+        const descendants = [element, ...Array.from(element.querySelectorAll("*"))];
+        const overflowing = descendants
+          .filter((node) => {
+            const style = window.getComputedStyle(node);
+            return (
+              style.position !== "absolute" &&
+              node.clientWidth > 0 &&
+              node.clientHeight > 0 &&
+              node.scrollWidth > node.clientWidth + 1
+            );
+          })
+          .map((node) => `${node.tagName.toLowerCase()}.${node.className}`);
+        return {
+          documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          overflowing,
+          shift: Math.max(
+            Math.abs(after.x - before.x),
+            Math.abs(after.y - before.y),
+            Math.abs(after.width - before.width),
+            Math.abs(after.height - before.height),
+          ),
+        };
+      });
+      expect(layout.documentOverflow).toBeLessThanOrEqual(1);
+      expect(layout.overflowing).toEqual([]);
+      expect(layout.shift).toBeLessThanOrEqual(1);
+
+      await page.screenshot({
+        path: `${fulfillmentArtifactDir}/selector-${locale}-${viewport.name}.png`,
+        fullPage: false,
+      });
+    }
+  }
+});
+
 test("manual out-of-area address uses the approved German delivery rejection", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(
-    page.getByRole("region", { name: /Lieferung oder Abholung|Delivery or pickup/i }),
-  ).toBeVisible();
+  const selector = page.getByTestId("fulfillment-mode-selector");
+  await expect(selector).toHaveCount(1);
+  await expect(selector).toBeVisible();
   await page.waitForTimeout(500);
 
   await page.evaluate(() => {

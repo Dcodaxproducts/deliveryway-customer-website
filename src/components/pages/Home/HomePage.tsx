@@ -15,6 +15,10 @@ import { CustomerDealsSection } from "@/components/pages/Home/components/Custome
 import { GiftCardsSection } from "@/components/pages/Home/components/GiftCardsSection";
 import { MobileHomeExperience } from "@/components/pages/Home/components/MobileHomeExperience";
 import { FulfillmentChoiceDialog } from "@/components/pages/Home/components/FulfillmentChoiceDialog";
+import {
+  DESKTOP_FULFILLMENT_SELECTOR_TARGET,
+  ResponsiveFulfillmentModeSelector,
+} from "@/components/pages/Home/components/ResponsiveFulfillmentModeSelector";
 import { PromotionalItemsSection } from "@/components/pages/Home/components/PromotionalItemsSection";
 import { LoyaltyProgramSection } from "@/components/pages/Home/components/LoyaltyProgramSection";
 import { CuisineSection } from "@/components/pages/Cuisines/CuisineSection";
@@ -412,6 +416,17 @@ const HomePage = () => {
       user,
     ],
   );
+  const handleFulfillmentSelectorChange = useCallback(
+    async (nextCheckoutType: CheckoutTypePreference) => {
+      const result = await handleMobileCheckoutTypeChange(nextCheckoutType);
+
+      if (nextCheckoutType === "delivery" && result === false) {
+        setDeliveryCapturePending(true);
+        window.dispatchEvent(new CustomEvent("deliveryway:request-delivery"));
+      }
+    },
+    [handleMobileCheckoutTypeChange],
+  );
   useEffect(() => {
     if (!fulfillmentGateState.autoResolveMode) return;
 
@@ -596,6 +611,25 @@ const HomePage = () => {
         }}
       />
 
+      <ResponsiveFulfillmentModeSelector
+        availableModes={availableCheckoutTypes}
+        selectedMode={checkoutType}
+        label={t("fulfillmentSelectionLabel")}
+        deliveryLabel={t("deliveryPanelTitle")}
+        pickupLabel={t("pickupPanelTitle")}
+        selectedAnnouncement={
+          checkoutType
+            ? t("selectedFulfillment", {
+                mode:
+                  checkoutType === "delivery"
+                    ? t("deliveryPanelTitle")
+                    : t("pickupPanelTitle"),
+              })
+            : ""
+        }
+        onSelect={handleFulfillmentSelectorChange}
+      />
+
       <MobileHomeExperience
         restaurantName={heroTitle}
         tagline={heroTagline}
@@ -624,6 +658,7 @@ const HomePage = () => {
         onCheckoutTypeChange={handleMobileCheckoutTypeChange}
         requiresFulfillmentChoice={false}
         onDeliveryCaptureCancel={finishDeliveryCapture}
+        renderFulfillmentSelector={false}
       />
 
       <div className="md:hidden">
@@ -642,6 +677,14 @@ const HomePage = () => {
       </div>
 
       <div className="hidden md:block">
+        {!branding.showHeroBanner ? (
+          <div className="mx-auto w-full max-w-[1440px] px-6 pt-6 lg:px-8">
+            <div
+              id={DESKTOP_FULFILLMENT_SELECTOR_TARGET}
+              className="mx-auto min-w-0 max-w-[480px] rounded-[26px] bg-white p-5 shadow-lg ring-1 ring-black/5"
+            />
+          </div>
+        ) : null}
         {branding.showHeroBanner ? (
           <HeroSection
             key={`hero-${checkoutType ?? "unselected"}`}
@@ -654,6 +697,7 @@ const HomePage = () => {
             branch={resolvedBranch}
             onFulfillmentResolution={finishDeliveryCapture}
             onDeliveryCaptureCancel={finishDeliveryCapture}
+            renderFulfillmentSelector={false}
           />
         ) : null}
 

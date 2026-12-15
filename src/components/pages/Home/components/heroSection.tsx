@@ -60,6 +60,7 @@ import {
 import { fetchAddresses } from "@/services/profile";
 import type { AuthBranch } from "@/types/auth";
 import type { BranchOrderType, NearbyBranch } from "@/types/branches";
+import { DESKTOP_FULFILLMENT_SELECTOR_TARGET } from "@/components/pages/Home/components/ResponsiveFulfillmentModeSelector";
 import { FulfillmentModeSelector } from "@/components/pages/Home/components/FulfillmentModeSelector";
 import type { GoogleAddressDetails } from "@/types/google-maps";
 import type { GoogleLatLngLiteral } from "@/types/google-maps";
@@ -75,6 +76,7 @@ type HeroSectionProps = {
   branch?: AuthBranch | HomeBranch | null;
   onFulfillmentResolution?: () => void;
   onDeliveryCaptureCancel?: () => void;
+  renderFulfillmentSelector?: boolean;
 };
 
 type BranchSearchMode = "delivery" | "pickup";
@@ -99,6 +101,7 @@ export const HeroSection = ({
   branch,
   onFulfillmentResolution,
   onDeliveryCaptureCancel,
+  renderFulfillmentSelector = true,
 }: HeroSectionProps) => {
   const t = useTranslations("home.hero");
   const router = useRouter();
@@ -824,26 +827,30 @@ export const HeroSection = ({
             </h2>
           </div>
 
-          <div className="mb-6">
-            <FulfillmentModeSelector
-              availableModes={availableModes}
-              selectedMode={mode}
-              label={t("fulfillmentSelectionLabel")}
-              deliveryLabel={t("deliveryPanelTitle")}
-              pickupLabel={t("pickupPanelTitle")}
-              selectedAnnouncement={
-                mode
-                  ? t("selectedFulfillment", {
-                      mode:
-                        mode === "delivery"
-                          ? t("deliveryPanelTitle")
-                          : t("pickupPanelTitle"),
-                    })
-                  : ""
-              }
-              onSelect={handleModeChange}
-              disabledMode={isCheckingDeliveryAddresses ? "delivery" : null}
-            />
+          <div className="mb-6 min-w-0">
+            {renderFulfillmentSelector ? (
+              <FulfillmentModeSelector
+                availableModes={availableModes}
+                selectedMode={mode}
+                label={t("fulfillmentSelectionLabel")}
+                deliveryLabel={t("deliveryPanelTitle")}
+                pickupLabel={t("pickupPanelTitle")}
+                selectedAnnouncement={
+                  mode
+                    ? t("selectedFulfillment", {
+                        mode:
+                          mode === "delivery"
+                            ? t("deliveryPanelTitle")
+                            : t("pickupPanelTitle"),
+                      })
+                    : ""
+                }
+                onSelect={handleModeChange}
+                disabledMode={isCheckingDeliveryAddresses ? "delivery" : null}
+              />
+            ) : (
+              <div id={DESKTOP_FULFILLMENT_SELECTOR_TARGET} />
+            )}
           </div>
 
           {selectedBranch ? (
