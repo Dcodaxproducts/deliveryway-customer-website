@@ -225,6 +225,47 @@ for (const { width, withDeals } of [
     expect(scrollProof.finalScrollTop).toBeGreaterThan(0);
     expect(scrollProof.horizontalOverflow).toBeLessThanOrEqual(1);
 
+    const stickyProof = await page.evaluate(() => {
+      const navbar = document.querySelector<HTMLElement>(
+        "[data-storefront-navbar]",
+      );
+      const tabs = document.querySelector<HTMLElement>(
+        '[data-testid="mobile-category-tabs"]',
+      );
+
+      if (!navbar || !tabs) return null;
+
+      const navbarRect = navbar.getBoundingClientRect();
+      const tabsRect = tabs.getBoundingClientRect();
+      const tabsStyle = window.getComputedStyle(tabs);
+
+      return {
+        navbarBottom: navbarRect.bottom,
+        tabsTop: tabsRect.top,
+        tabsBottom: tabsRect.bottom,
+        tabsPosition: tabsStyle.position,
+        tabsOverflowX: tabsStyle.overflowX,
+        stickyOffset: window.getComputedStyle(document.documentElement)
+          .getPropertyValue("--storefront-sticky-offset")
+          .trim(),
+        horizontalOverflow:
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      };
+    });
+    expect(stickyProof).not.toBeNull();
+    expect(stickyProof?.tabsPosition).toBe("sticky");
+    expect(stickyProof?.tabsOverflowX).toBe("auto");
+    expect(stickyProof?.stickyOffset).toMatch(/^\d+(?:\.\d+)?px$/);
+    expect(Math.abs((stickyProof?.tabsTop ?? 0) - (stickyProof?.navbarBottom ?? 0))).toBeLessThanOrEqual(2);
+    expect(stickyProof?.tabsBottom ?? 0).toBeGreaterThan(stickyProof?.tabsTop ?? 0);
+    expect(stickyProof?.horizontalOverflow ?? Infinity).toBeLessThanOrEqual(1);
+
+    await page.screenshot({
+      path: `${artifactDir}/items-sticky-tabs-${width}-${withDeals ? "deals" : "no-deals"}.png`,
+      fullPage: false,
+    });
+
     await page.evaluate(() => {
       const state = window as Window & {
         __issue18ExplicitScrollCalls?: number;

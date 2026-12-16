@@ -629,8 +629,9 @@ export const Navbar = () => {
     <>
       <div
         ref={navbarWrapRef}
+        data-storefront-navbar
         data-visible={navbarVisible}
-        className={`sticky top-0 z-50 border-b border-black/[0.06] bg-white/95 shadow-[0_6px_20px_rgba(15,23,42,0.06)] backdrop-blur-[10px] transition-transform duration-300 ease-out will-change-transform supports-[backdrop-filter]:bg-white/88 motion-reduce:transition-none ${
+        className={`sticky top-0 z-50 border-b border-black/[0.06] bg-white/95 pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_rgba(15,23,42,0.06)] backdrop-blur-[10px] transition-transform duration-300 ease-out will-change-transform supports-[backdrop-filter]:bg-white/88 motion-reduce:transition-none ${
           navbarVisible ? "translate-y-0" : "max-md:translate-y-0 md:-translate-y-full"
         }`}
       >

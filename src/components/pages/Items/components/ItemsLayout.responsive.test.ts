@@ -15,7 +15,10 @@ describe("ItemsLayout responsive deals surface", () => {
   });
 
   it("keeps mobile and desktop navigation responsive without hiding the shared content", () => {
-    expect(itemsLayoutSource).toContain('className="lg:hidden"');
+    expect(itemsLayoutSource).not.toContain(
+      '<div className="lg:hidden">\n        <MobileCategoryTabs',
+    );
+    expect(itemsLayoutSource).toContain("<MobileCategoryTabs");
     expect(itemsLayoutSource).toContain(
       'className="hidden min-w-0 shrink-0 lg:sticky',
     );

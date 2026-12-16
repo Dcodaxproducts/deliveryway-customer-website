@@ -221,8 +221,9 @@ export function MobileCategoryTabs({
   return (
     <nav
       ref={navRef}
+      data-testid="mobile-category-tabs"
       aria-label={t("browseCategories")}
-      className="sticky top-[var(--storefront-sticky-offset)] z-30 overflow-x-auto border-b border-gray-100 bg-white/95 px-4 py-3 shadow-sm backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="sticky top-[var(--storefront-sticky-offset,calc(4rem+env(safe-area-inset-top)))] z-30 max-w-full overflow-x-auto overscroll-x-contain border-b border-gray-100 bg-white/95 px-4 py-3 shadow-sm backdrop-blur [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
     >
       <div className="flex w-max min-w-full gap-2">
         {loading && categories.length === 0

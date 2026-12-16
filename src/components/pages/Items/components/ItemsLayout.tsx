@@ -517,22 +517,20 @@ export function ItemsLayout({
 
   return (
     <div className="mx-auto w-full max-w-[1440px] min-w-0 pb-[max(2.5rem,env(safe-area-inset-bottom))] lg:flex lg:gap-6 lg:px-8 lg:py-6 2xl:px-10">
-      <div className="lg:hidden">
-        <MobileCategoryTabs
-          categories={categories}
-          loading={loadingCategories}
-          activeCategoryId={activeCategoryId}
-          onCategorySelect={(id) => {
-            if (id === activeCategoryId) return;
+      <MobileCategoryTabs
+        categories={categories}
+        loading={loadingCategories}
+        activeCategoryId={activeCategoryId}
+        onCategorySelect={(id) => {
+          if (id === activeCategoryId) return;
 
-            setActiveOnePageCategoryId(String(id));
-            setScrollTarget({
-              id: String(id),
-              nonce: Date.now(),
-            });
-          }}
-        />
-      </div>
+          setActiveOnePageCategoryId(String(id));
+          setScrollTarget({
+            id: String(id),
+            nonce: Date.now(),
+          });
+        }}
+      />
 
       {/* SIDEBAR */}
       <aside className="hidden min-w-0 shrink-0 lg:sticky lg:top-[var(--storefront-sticky-offset)] lg:block lg:w-[260px] lg:self-start lg:transition-[top] lg:duration-300 lg:ease-out xl:w-[280px] motion-reduce:transition-none">
