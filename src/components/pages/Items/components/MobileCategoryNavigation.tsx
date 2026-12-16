@@ -174,6 +174,29 @@ export function MobileCategoryTabs({
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+
+    const updateCategoryTabsHeight = () => {
+      document.documentElement.style.setProperty(
+        "--mobile-category-tabs-height",
+        `${nav.offsetHeight}px`,
+      );
+    };
+
+    updateCategoryTabsHeight();
+    const resizeObserver = new ResizeObserver(updateCategoryTabsHeight);
+    resizeObserver.observe(nav);
+
+    return () => {
+      resizeObserver.disconnect();
+      document.documentElement.style.removeProperty(
+        "--mobile-category-tabs-height",
+      );
+    };
+  }, []);
+
+  useEffect(() => {
     let frameId = 0;
 
     const revealActiveTab = () => {

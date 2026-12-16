@@ -310,6 +310,53 @@ const mockAuthenticatedAddressBook = async (
   }, authenticatedUser);
 };
 
+test("canonical selector locks duplicate in-flight Delivery checks", async ({
+  page,
+}) => {
+  await mockAuthenticatedAddressBook(page, [savedAddress]);
+  let addressRequests = 0;
+  await page.route("**/api/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (!pathname.endsWith("/v1/addresses")) {
+      await route.fallback();
+      return;
+    }
+
+    addressRequests += 1;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: [savedAddress] }),
+    });
+  });
+  await page.addInitScript((fulfillmentKey) => {
+    localStorage.setItem(fulfillmentKey, JSON.stringify({ mode: "pickup" }));
+  }, AUTH_FULFILLMENT_KEY);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await dismissAvailabilityPopup(page);
+
+  const selector = page.getByTestId("fulfillment-mode-selector");
+  const delivery = selector.locator("button").filter({
+    hasText: /Lieferung|Delivery/i,
+  });
+  await expect(selector).toHaveCount(1);
+  await expectActiveMode(page, /Abholung|Pickup/i);
+
+  await delivery.evaluate((button) => {
+    (button as HTMLButtonElement).click();
+    (button as HTMLButtonElement).click();
+  });
+  await expect(selector).toHaveAttribute("aria-busy", "true");
+  await expect(delivery).toBeDisabled();
+  await expect.poll(() => addressRequests).toBe(1);
+  await expect(delivery).toBeEnabled();
+  await expect(selector).not.toHaveAttribute("aria-busy");
+  expect(addressRequests).toBe(1);
+  await expect(selector).toHaveCount(1);
+});
+
 const disableDelivery = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(disableDelivery);
   if (!value || typeof value !== "object") return value;

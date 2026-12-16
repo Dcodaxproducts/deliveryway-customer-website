@@ -32,7 +32,11 @@ export function FulfillmentModeSelector({
   if (availableModes.length === 0) return null;
 
   return (
-    <fieldset className="min-w-0" data-testid="fulfillment-mode-selector">
+    <fieldset
+      className="min-w-0"
+      data-testid="fulfillment-mode-selector"
+      aria-busy={disabledMode ? true : undefined}
+    >
       <legend
         className={
           showLabel || responsiveLabel

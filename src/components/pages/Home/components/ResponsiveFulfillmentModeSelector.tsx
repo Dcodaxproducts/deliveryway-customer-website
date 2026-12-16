@@ -1,5 +1,7 @@
 "use client";
 
+import { useCallback, useRef, useState } from "react";
+
 import { FulfillmentModeSelector } from "./FulfillmentModeSelector";
 import type { CheckoutTypePreference } from "@/lib/checkout-type-preference";
 
@@ -22,6 +24,27 @@ export function ResponsiveFulfillmentModeSelector({
   selectedAnnouncement,
   onSelect,
 }: ResponsiveFulfillmentModeSelectorProps) {
+  const pendingModeRef = useRef<CheckoutTypePreference | null>(null);
+  const [pendingMode, setPendingMode] =
+    useState<CheckoutTypePreference | null>(null);
+  const handleSelect = useCallback(
+    async (mode: CheckoutTypePreference) => {
+      if (pendingModeRef.current) return;
+
+      pendingModeRef.current = mode;
+      setPendingMode(mode);
+      try {
+        await onSelect(mode);
+      } catch {
+        // Keep the current selection and release the lock so the user can retry.
+      } finally {
+        pendingModeRef.current = null;
+        setPendingMode(null);
+      }
+    },
+    [onSelect],
+  );
+
   return (
     <FulfillmentModeSelector
       availableModes={availableModes}
@@ -30,7 +53,8 @@ export function ResponsiveFulfillmentModeSelector({
       deliveryLabel={deliveryLabel}
       pickupLabel={pickupLabel}
       selectedAnnouncement={selectedAnnouncement}
-      onSelect={onSelect}
+      onSelect={handleSelect}
+      disabledMode={pendingMode}
       responsiveLabel
     />
   );

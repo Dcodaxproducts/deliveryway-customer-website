@@ -46,7 +46,13 @@ type ScrollFixture = {
 
 const setupScrollFixture = async (
   page: Page,
-  { withDeals }: { withDeals: boolean },
+  {
+    withDeals,
+    navbarSurface,
+  }: {
+    withDeals: boolean;
+    navbarSurface: "short" | "announcement" | "coupon";
+  },
 ): Promise<ScrollFixture> => {
   const itemRequests = new Map<string, number>();
 
@@ -113,6 +119,16 @@ const setupScrollFixture = async (
           config: { currency: "EUR" },
           restaurant: { id: RESTAURANT_ID, name: "Scroll Test Restaurant" },
           branch,
+          branding:
+            navbarSurface === "announcement"
+              ? {
+                  announcementEnabled: true,
+                  announcementMessageDe:
+                    "Heute gelten besondere Lieferzeiten für alle Bestellungen.",
+                  announcementMessageEn:
+                    "Special delivery times apply to all orders today.",
+                }
+              : undefined,
         },
       };
     } else if (path.endsWith("/customer-app/categories")) {
@@ -144,6 +160,24 @@ const setupScrollFixture = async (
       };
     } else if (path.endsWith("/customer-app/deals")) {
       body = { data: { deals: withDeals ? [deal] : [] } };
+    } else if (path.endsWith("/customer-app/coupons")) {
+      body = {
+        data: {
+          coupons:
+            navbarSurface === "coupon"
+              ? [
+                  {
+                    id: "scroll-coupon-e2e",
+                    code: "SCROLL10",
+                    title: "10 % Rabatt auf Ihre heutige Bestellung",
+                    discountType: "PERCENTAGE",
+                    discountValue: 10,
+                    expiresAt: "2027-12-31T23:59:59.000Z",
+                  },
+                ]
+              : [],
+        },
+      };
     } else if (path.includes("/customer-app/branches")) {
       body = { data: [branch] };
     }
@@ -160,16 +194,23 @@ const setupScrollFixture = async (
   };
 };
 
-for (const { width, withDeals } of [
-  { width: 320, withDeals: true },
-  { width: 375, withDeals: false },
-  { width: 390, withDeals: true },
-  { width: 430, withDeals: false },
+for (const { width, withDeals, navbarSurface } of [
+  { width: 320, withDeals: true, navbarSurface: "short" as const },
+  { width: 320, withDeals: false, navbarSurface: "announcement" as const },
+  { width: 375, withDeals: false, navbarSurface: "short" as const },
+  { width: 375, withDeals: true, navbarSurface: "coupon" as const },
+  { width: 390, withDeals: true, navbarSurface: "short" as const },
+  { width: 390, withDeals: false, navbarSurface: "announcement" as const },
+  { width: 430, withDeals: false, navbarSurface: "short" as const },
+  { width: 430, withDeals: true, navbarSurface: "coupon" as const },
 ]) {
-  test(`continuous mobile category loading preserves the visual anchor at ${width}px`, async ({
+  test(`continuous mobile category loading preserves the visual anchor at ${width}px with a ${navbarSurface} navbar`, async ({
     page,
   }) => {
-    const fixture = await setupScrollFixture(page, { withDeals });
+    const fixture = await setupScrollFixture(page, {
+      withDeals,
+      navbarSurface,
+    });
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/items");
     await expect(
@@ -262,7 +303,7 @@ for (const { width, withDeals } of [
     expect(stickyProof?.horizontalOverflow ?? Infinity).toBeLessThanOrEqual(1);
 
     await page.screenshot({
-      path: `${artifactDir}/items-sticky-tabs-${width}-${withDeals ? "deals" : "no-deals"}.png`,
+      path: `${artifactDir}/items-sticky-tabs-${width}-${navbarSurface}-${withDeals ? "deals" : "no-deals"}.png`,
       fullPage: false,
     });
 
@@ -282,19 +323,40 @@ for (const { width, withDeals } of [
       .getByRole("button", { name: "Scroll Category 4" })
       .first()
       .click();
+    const categoryFour = page.locator(
+      '[data-category-id="scroll-category-4"]',
+    );
     await expect
-      .poll(() =>
-        page
-          .locator('[data-category-id="scroll-category-4"]')
-          .evaluate((element) =>
-            Math.abs(element.getBoundingClientRect().top - 128),
-          ),
-      )
+      .poll(async () => {
+        const [categoryTop, tabsBottom] = await Promise.all([
+          categoryFour.evaluate((element) => element.getBoundingClientRect().top),
+          page
+            .getByTestId("mobile-category-tabs")
+            .evaluate((element) => element.getBoundingClientRect().bottom),
+        ]);
+        return Math.abs(categoryTop - tabsBottom - 8);
+      })
       .toBeLessThanOrEqual(10);
-    const categoryFourTop = await page
-      .locator('[data-category-id="scroll-category-4"]')
-      .evaluate((element) => element.getBoundingClientRect().top);
-    expect(Math.abs(categoryFourTop - 128)).toBeLessThanOrEqual(10);
+    const explicitLanding = await page.evaluate(() => {
+      const tabs = document.querySelector<HTMLElement>(
+        '[data-testid="mobile-category-tabs"]',
+      );
+      const category = document.querySelector<HTMLElement>(
+        '[data-category-id="scroll-category-4"]',
+      );
+      return {
+        categoryTop: category?.getBoundingClientRect().top ?? 0,
+        tabsBottom: tabs?.getBoundingClientRect().bottom ?? 0,
+      };
+    });
+    expect(explicitLanding.categoryTop).toBeGreaterThan(
+      explicitLanding.tabsBottom,
+    );
+    expect(
+      Math.abs(
+        explicitLanding.categoryTop - explicitLanding.tabsBottom - 8,
+      ),
+    ).toBeLessThanOrEqual(10);
     const explicitNavigationScrollCalls = await page.evaluate(
       () =>
         (window as Window & { __issue18ExplicitScrollCalls?: number })
@@ -318,7 +380,7 @@ for (const { width, withDeals } of [
     ).toEqual([1, 1, 1, 1]);
 
     await page.screenshot({
-      path: `${artifactDir}/items-scroll-${width}-${withDeals ? "deals" : "no-deals"}.png`,
+      path: `${artifactDir}/items-scroll-${width}-${navbarSurface}-${withDeals ? "deals" : "no-deals"}.png`,
       fullPage: false,
     });
   });

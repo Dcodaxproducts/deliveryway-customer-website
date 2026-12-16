@@ -1106,7 +1106,10 @@ return (
                   sectionRefs.current[id] = el;
                 }}
                 data-category-id={id}
-                className="scroll-mt-32"
+                style={{
+                  scrollMarginTop:
+                    "calc(var(--storefront-sticky-offset, 4rem) + var(--mobile-category-tabs-height, 4rem) + 0.5rem)",
+                }}
               >
                 <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                   <div>
